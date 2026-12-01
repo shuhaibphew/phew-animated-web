@@ -1,0 +1,38 @@
+# Inside Phew.
+
+An interactive office walkthrough built with Next.js, TypeScript, React Three Fiber, Three.js and Rapier. Run the following from the `office` directory.
+
+```sh
+npm ci
+npm run dev
+```
+
+For the production version, run `npm run build` followed by `npm start` and open http://127.0.0.1:3107. The static site deploys from `out/`. The poster and photo tour operate independently of WebGL. Selecting **Enter the office** or **Guided visit** loads the game.
+
+## Model and controls
+
+The eight office photos and the walkthrough video informed the layout, finishes, room order, door swing and smaller furnishings. The landing poster is a cinematic interpretation of the entrance. The photo tour contains all eight source photographs. The five room previews play short, muted, colour-graded clips from IMG_5511.MOV on demand. Reduced-motion settings keep the previews paused until manually played and disable the entrance animation. The models use estimated dimensions in metres. Edit room limits, spawning and route points in `lib/plan.ts`. Furniture, door geometry and corresponding collision volumes live in `lib/office.ts`. The visitor rig is isolated in `lib/visitor.ts`. A detailed model can replace the visible geometry while preserving the collision shapes, hinge and movement controller.
+
+Select **First person** or press **V** during a visit to see through the visitor’s eyes. Select **Third person** or press **V** again to restore the follow camera. Both views work in guided mode.
+
+Walk with WASD or the arrow keys, drag to look, and press E for the current action. Touch devices have a joystick, swipe camera and contextual button. Guided mode follows the same collision world. **Exit guide** hands over at the current position.
+
+## Enquiries
+
+Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_CONTACT_ENDPOINT` to the deployed Phew backend’s full public `/api/contacts` URL. Set `NEXT_PUBLIC_BUSINESS_INBOX` separately to show a direct email option. Both values are public build-time settings. Rebuild after changing them. Configure the contact server to accept the deployed site’s origin through CORS. Local previews default to port 5000. Hosted builds without an endpoint try the same-origin `/api/contacts` route for installations with a reverse proxy.
+
+For this local preview the Phew API runs on `127.0.0.1:5000`. It saves office enquiries in the dedicated `phew_office` database under `.local/mongo`. The local database and backend working copy are ignored by Git. To restart after a reboot, run these in separate terminals from the `office` directory:
+
+```sh
+mongod --dbpath .local/mongo --bind_ip 127.0.0.1 --port 27391
+npm run contacts:local
+npm start
+```
+
+On a fresh checkout, create `.local/mongo` first. The local adapter can reuse an existing Phew backend checkout with its dependencies installed. Set `PHEW_BACKEND_DIR` to that directory if it is outside the default sibling `phew-web-new/backend` location. To use an existing MongoDB deployment, supply `MONGO_URI` to the adapter.
+
+The form posts name, email and message. It confirms receipt only on HTTP 201 and a JSON body containing `success: true`. The existing backend stores accepted enquiries in MongoDB. Email notifications require a delivery integration on that backend. Failed submissions retain the visitor’s draft.
+
+## Browser checks
+
+Start the production server, then run `node tests/walkthrough.cjs`. Use `BASE_URL` for a different server, and `CHROME_PATH` to select another installed Chrome executable. A final argument of `desktop` or `mobile` runs one viewport. Tests use actual key, pointer and touch events. The `?inspect` URL enables read-only position and camera measurements on the canvas. The contact response is intercepted during testing to avoid recording test enquiries.
