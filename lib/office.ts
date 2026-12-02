@@ -2,7 +2,8 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { makeMaterials, type Finishes } from "./materials";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { plan as p, type Obstacle } from "./plan";
+import { courtyardWindow, plan as p, type Obstacle } from "./plan";
+import { createCurtains } from "./curtains";
 
 export function buildOffice(finishes: Finishes) {
   const group = new T.Group(),
@@ -57,7 +58,7 @@ export function buildOffice(finishes: Finishes) {
     a = 0,
   ) {
     const upholstered =
-      (mat === m.seat || mat === m.desk || mat === m.sand) &&
+      (mat === m.seat || mat === m.desk || mat === m.sand || mat === m.sofa) &&
       Math.min(w, h, d) > 0.065;
     const geo = upholstered
       ? new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.19)
@@ -177,6 +178,7 @@ export function buildOffice(finishes: Finishes) {
     const w = 7.5 - jamb,
       center = side * (jamb + w / 2);
     box(center, H / 2, 0, w, H, 0.18, m.wall, true);
+    box(center, H / 2, -0.098, w, H, 0.014, m.plaster);
     box(center, 0.075, 0.106, w, 0.15, 0.04, m.dark);
     box(center, H - 0.055, 0.103, w, 0.047, 0.065, m.wall);
     box(center, H - 0.018, 0.125, w, 0.033, 0.089, m.ceil);
@@ -258,7 +260,15 @@ export function buildOffice(finishes: Finishes) {
     -p.studioBack,
     m.tile,
   );
-  box(0, 0.004, p.passageEnd / 2, 2.68, 0.012, -p.passageEnd, m.wood);
+  box(
+    0,
+    0.004,
+    p.passageEnd / 2,
+    p.aisleHalfWidth * 2,
+    0.012,
+    -p.passageEnd,
+    m.wood,
+  );
   box(
     0,
     H + 0.09,
@@ -270,9 +280,21 @@ export function buildOffice(finishes: Finishes) {
     true,
   );
   for (const x of [p.left, p.right])
-    box(x, H / 2, p.studioBack / 2, 0.15, H, -p.studioBack, m.wall, true);
-  box(0, H / 2, p.studioBack, p.right - p.left, H, 0.15, m.wall, true);
+    box(x, H / 2, p.studioBack / 2, 0.15, H, -p.studioBack, m.plaster, true);
+  const win = courtyardWindow;
+  const windowWidth = win.right - win.left, windowX = (win.left + win.right) / 2;
+  for (const [left, right] of [[p.left, win.left], [win.right, p.right]])
+    box((left + right) / 2, H / 2, p.studioBack, right - left, H, 0.15, m.plaster);
+  box(windowX, win.sill / 2, p.studioBack, windowWidth, win.sill, 0.15, m.plaster);
+  box(windowX, (win.head + H) / 2, p.studioBack, windowWidth, H - win.head, 0.15, m.plaster);
+  collision(0, H / 2, p.studioBack, p.right - p.left, H, 0.15);
+  const curtains = createCurtains(finishes.courtyard);
+  group.add(curtains.group);
   // Glass partitions have a thin green polished edge, black shoes and visible mullions.
+  const privacyFilm = new T.MeshStandardMaterial({
+    color: "#c5cdc5", roughness: 0.92, transparent: true, opacity: 0.76, depthWrite: false,
+  });
+  const filmBottom = 0.38, filmHeight = 1.52, filmY = filmBottom + filmHeight / 2;
   function partition(
     x1: number,
     z1: number,
@@ -289,20 +311,20 @@ export function buildOffice(finishes: Finishes) {
       z = (z1 + z2) / 2;
     box(x, H / 2, z, len, H - 0.08, 0.035, m.glass, true, a);
     for (const h of gridded
-      ? [0.055, 1.03, 2.05, H - 0.045]
+      ? [0.055, 0.64, 1.27, 1.9, 2.50, H - 0.045]
       : [0.045, H - 0.045])
       box(
         x,
         h,
         z,
         len,
-        gridded ? 0.055 : 0.028,
+        gridded ? 0.035 : 0.028,
         0.06,
-        gridded ? m.dark : m.metal,
+        gridded || h > H / 2 ? m.dark : m.metal,
         false,
         a,
       );
-    const count = Math.ceil(len / (gridded ? 1.2 : 1.5));
+    const count = Math.ceil(len / (gridded ? 0.84 : 1.5));
     for (let i = 0; i <= count; i++) {
       const t = i / count;
       box(
@@ -317,56 +339,62 @@ export function buildOffice(finishes: Finishes) {
         a,
       );
     }
-    if (frost) {
-      const mat = new T.MeshStandardMaterial({
-        color: "#c3d0cb",
-        roughness: 0.8,
-        transparent: true,
-        opacity: 0.53,
-        depthWrite: false,
-      });
-      box(x, 1.04, z, len, 0.88, 0.038, mat, false, a);
-    }
+    if (frost) box(x, filmY, z, len, filmHeight, 0.038, privacyFilm, false, a);
   }
-  partition(1.48, -0.15, 1.48, -4.9, false, true);
+  const aisle = p.aisleHalfWidth,
+    split = p.passageEnd,
+    lounge = p.lounge,
+    offices = p.offices;
+  const { dividerX, doorWidth, doorHeight, aisleDoorZ, loungeDoorX } = offices;
+  partition(aisle, lounge.back, loungeDoorX, lounge.back, false, true);
+  partition(loungeDoorX + doorWidth, lounge.back, p.right, lounge.back, false, true);
+  partition(dividerX, lounge.back, dividerX, split, false, true);
+  partition(aisle, lounge.back, aisle, aisleDoorZ, false, true);
+  partition(aisle, aisleDoorZ - doorWidth, aisle, split, false, true);
+  // The short return closes the back of the aisle office against the existing meeting-room wall.
+  box((aisle + p.meeting.left) / 2, H / 2, split, p.meeting.left - aisle, H, 0.12, m.plaster, true);
+  const transomY = (H + doorHeight) / 2;
+  box(aisle, transomY, aisleDoorZ - doorWidth / 2, 0.032, H - doorHeight, doorWidth, m.glass, true);
+  box(loungeDoorX + doorWidth / 2, transomY, lounge.back, doorWidth, H - doorHeight, 0.032, m.glass, true);
+  box(aisle, H - 0.023, aisleDoorZ - doorWidth / 2, 0.06, 0.046, doorWidth, m.dark);
+  box(loungeDoorX + doorWidth / 2, H - 0.023, lounge.back, doorWidth, 0.046, 0.06, m.dark);
+  const bayWidth = -aisle - p.left;
+  box(p.left + bayWidth / 2, H / 2, split, bayWidth, H, 0.14, m.plaster, true);
+  box(
+    p.left + bayWidth / 2,
+    0.065,
+    split + 0.077,
+    bayWidth,
+    0.13,
+    0.025,
+    m.seat,
+  );
+  box(-aisle, H - 0.135, split / 2, 0.21, 0.27, -split, m.ceil);
   const mt = p.meeting;
-  partition(mt.left, mt.front, p.right, mt.front, true);
+  const roomWidth = p.right - mt.left;
+  box(mt.left + roomWidth / 2, H / 2, mt.front, roomWidth, H, 0.12, m.plaster, true);
   partition(mt.left, mt.front, mt.left, mt.entryNear, true);
   partition(mt.left, mt.entryFar, mt.left, mt.back, true);
+  // The black-framed door stands open alongside the fixed panel.
+  const leafX = mt.left - 0.095;
+  partition(leafX, mt.front, leafX, mt.entryNear - 0.08, true);
+  box(leafX, H - 0.048, (mt.entryFar + mt.front) / 2, 0.12, 0.095, mt.front - mt.entryFar, m.dark);
+  box(leafX - 0.085, 1.09, mt.entryNear + 0.025, 0.028, 0.235, 0.03, m.dark);
+  for (const y of [0.985, 1.195])
+    box(leafX - 0.05, y, mt.entryNear + 0.025, 0.09, 0.026, 0.03, m.dark);
   // Pink zebra blinds and black window frames along the far elevation.
-  for (let i = 0; i < 9; i++) {
-    const x = -5.46 + i * 1.36;
-    box(x, 1.78, -18.89, 1.28, 2.1, 0.05, m.blue);
-    for (let k = 0; k < 18; k++)
-      box(
-        x,
-        0.79 + k * 0.111,
-        -18.83,
-        1.25,
-        0.077,
-        0.03,
-        k % 2 === 0 ? m.blinds : m.pink,
-      );
-    box(x + 0.667, 1.76, -18.82, 0.045, 2.16, 0.085, m.dark);
-    box(x, 2.87, -18.83, 1.34, 0.07, 0.12, m.dark);
-  }
-  // Side glazing over the rear row catches the afternoon sky through rose blinds.
-  for (let i = 0; i < 6; i++) {
-    const z = -7.85 - i * 1.63,
-      x = p.left + 0.1;
-    box(x, 1.83, z, 0.045, 1.89, 1.56, m.blue);
-    for (let k = 0; k < 15; k++)
-      box(
-        x + 0.034,
-        1.01 + k * 0.115,
-        z,
-        0.026,
-        0.087,
-        1.53,
-        k % 2 ? m.pink : m.blinds,
-      );
-    box(x + 0.055, 1.83, z + 0.795, 0.068, 1.99, 0.045, m.dark);
-    box(x + 0.07, 0.855, z, 0.17, 0.052, 1.59, m.sand);
+  const paneWidth = windowWidth / win.panes;
+  for (let i = 0; i < 7; i++) {
+    const x = p.left + (i + 0.5) * paneWidth, z = win.z;
+    if (x < win.left || x > win.right) {
+      box(x, 1.85, z, paneWidth, 2.06, 0.05, m.blue);
+      for (let k = 0; k < 20; k++)
+        box(x, 0.89 + k * 0.1, z + 0.034, paneWidth - 0.035,
+          0.087, 0.025, k % 2 ? m.blinds : m.pink);
+    }
+    box(x + paneWidth / 2, 1.85, z + 0.06, 0.045, 2.12, 0.065, m.dark);
+    for (const y of [0.81, 1.54, 2.89])
+      box(x, y, z + 0.07, paneWidth, 0.043, 0.07, m.dark);
   }
   const shadeCanvas = document.createElement("canvas");
   shadeCanvas.width = shadeCanvas.height = 64;
@@ -385,7 +413,7 @@ export function buildOffice(finishes: Finishes) {
   function shadow(x: number, z: number, w: number, d: number) {
     piece(new T.PlaneGeometry(w, d), shade, x, 0.018, z, 0, -Math.PI / 2);
   }
-  function chair(x: number, z: number, a: number) {
+  function chair(x: number, z: number, a: number, headrest = false, sledBase = false) {
     const local = (lx: number, lz: number) => [
       x + Math.cos(a) * lx + Math.sin(a) * lz,
       z - Math.sin(a) * lx + Math.cos(a) * lz,
@@ -439,12 +467,25 @@ export function buildOffice(finishes: Finishes) {
       true,
     );
     piece(frame, m.seat, x, 0.8, z, a);
+    if (headrest) {
+      b(0, 1.075, 0.24, 0.055, 0.14, 0.04, m.seat);
+      const pad = new RoundedBoxGeometry(0.35, 0.16, 0.09, 3, 0.04);
+      const [hx, hz] = local(0, 0.24);
+      piece(pad, m.mesh, hx, 1.175, hz, a, -0.12);
+    }
     for (const sx of [-0.232, 0.232]) {
       b(sx, 0.62, 0.02, 0.035, 0.21, 0.035, m.metal);
       b(sx, 0.705, 0, 0.064, 0.04, 0.28, m.dark);
     }
-    rod(x, 0.26, z, 0.045, 0.34, m.metal);
-    for (let i = 0; i < 5; i++) {
+    if (sledBase) {
+      for (const side of [-0.22, 0.22]) {
+        b(side, 0.24, -0.19, 0.028, 0.44, 0.034, m.metal);
+        b(side, 0.037, 0, 0.028, 0.03, 0.42, m.metal);
+      }
+      b(0, 0.037, 0.195, 0.46, 0.03, 0.03, m.metal);
+    } else {
+      rod(x, 0.26, z, 0.045, 0.34, m.metal);
+      for (let i = 0; i < 5; i++) {
       const aa = i * Math.PI * 0.4;
       box(
         x + Math.sin(aa) * 0.12,
@@ -465,116 +506,289 @@ export function buildOffice(finishes: Finishes) {
         0.07,
         m.dark,
       );
+      }
     }
     collision(x, 0.51, z, 0.53, 1.02, 0.54, a);
     shadow(x, z, 1.02, 0.93);
   }
-  function table(x: number, z: number, w: number, d: number, meeting = false) {
-    box(x, 0.76, z, w, 0.075, d, meeting ? m.sand : m.desk, true);
-    for (const sx of [-1, 1])
-      for (const sz of [-1, 1])
+  function bench(
+    x: number,
+    z: number,
+    width: number,
+    length: number,
+    places: number,
+    front = false,
+  ) {
+    const frame = front ? m.dark : m.desk;
+    box(x, 0.752, z, width, 0.045, length, m.desk, true);
+    for (const side of [-1, 1]) {
+      box(
+        x + side * (width / 2 - 0.055),
+        0.695,
+        z,
+        0.06,
+        0.08,
+        length - 0.03,
+        frame,
+      );
+      for (const end of [-1, 0, 1])
         box(
-          x + sx * (w / 2 - 0.09),
+          x + side * (width / 2 - 0.055),
           0.36,
-          z + sz * (d / 2 - 0.1),
+          z + end * (length / 2 - 0.065),
           0.06,
           0.72,
-          0.06,
-          meeting ? m.dark : m.desk,
+          0.07,
+          frame,
         );
-    collision(x, 0.38, z, w, 0.75, d);
-    shadow(x, z, w + 1, d + 0.8);
-  }
-  function bench(x: number, z: number) {
-    table(x, z, 2.03, 3.25);
-    box(x, 0.93, z, 0.04, 0.3, 3.14, m.sand);
-    for (const side of [-1, 1])
-      for (const v of [-0.78, 0.78]) {
-        const xx = x + side * 0.39,
-          zz = z + v;
-        box(xx, 1.13, zz, 0.06, 0.44, 0.73, m.dark);
-        box(xx + side * 0.033, 1.13, zz, 0.007, 0.39, 0.67, m.screen);
-        box(xx, 0.89, zz, 0.04, 0.19, 0.07, m.metal);
-        box(xx, 0.813, zz, 0.21, 0.02, 0.26, m.metal);
-        box(x + side * 0.71, 0.813, zz, 0.17, 0.025, 0.44, m.seat);
-        for (let row = 0; row < 4; row++)
-          box(
-            x + side * (0.659 + row * 0.035),
-            0.829,
+    }
+    for (const end of [-1, 1])
+      box(
+        x,
+        front ? 0.69 : 0.055,
+        z + end * (length / 2 - 0.065),
+        width - 0.07,
+        0.075,
+        0.07,
+        frame,
+      );
+    box(x, 0.94, z, 0.015, 0.32, length * 0.78, front ? m.smoked : m.sand);
+    for (const offset of [-0.31, 0.31])
+      box(x, 0.795, z + offset * length, 0.065, 0.055, 0.11, m.metal);
+    collision(x, 0.38, z, width, 0.76, length);
+    shadow(x, z, width + 1, length + 0.75);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < places; i++) {
+        const zz = z + ((i + 0.5) / places - 0.5) * length;
+        const xx = x + side * width * 0.25;
+        if ((i + (side + 1) / 2) % 3 === 1) {
+          box(xx, 0.797, zz, 0.24, 0.022, 0.36, m.metal);
+          piece(
+            new T.BoxGeometry(0.018, 0.25, 0.36),
+            m.screen,
+            xx - side * 0.125,
+            0.918,
             zz,
-            0.014,
-            0.007,
-            0.357,
-            m.dark,
+            0,
+            0,
+            side * 0.15,
           );
-        const mouse = new T.SphereGeometry(1, 10, 6);
-        mouse.scale(0.054, 0.026, 0.034);
-        piece(mouse, m.seat, x + side * 0.73, 0.824, zz + side * 0.34);
-        if (v > 0) {
-          rod(x + side * 0.61, 0.862, zz - 0.54, 0.039, 0.118, m.paper);
-          rod(x + side * 0.61, 0.922, zz - 0.54, 0.032, 0.003, m.walnut);
-        } else {
-          box(
-            x + side * 0.66,
-            0.816,
-            zz - 0.53,
-            0.22,
-            0.029,
-            0.28,
-            m.sand,
-            false,
-            0.11,
-          );
-          box(
-            x + side * 0.66,
-            0.834,
-            zz - 0.53,
-            0.215,
-            0.009,
-            0.274,
-            m.paper,
-            false,
-            0.11,
-          );
+        } else if (!front || i % 2 === 0) {
+          box(xx, 1.05, zz, 0.035, 0.33, 0.56, m.dark);
+          box(xx + side * 0.02, 1.05, zz, 0.008, 0.29, 0.52, m.screen);
+          box(xx, 0.837, zz, 0.035, 0.13, 0.06, m.metal);
+          box(xx, 0.784, zz, 0.16, 0.016, 0.21, m.metal);
+          box(xx + side * 0.195, 0.791, zz, 0.13, 0.018, 0.35, m.dark);
         }
-        chair(x + side * 1.42, zz, (side * Math.PI) / 2);
+        box(
+          xx + side * 0.06,
+          0.786,
+          zz + 0.34,
+          0.21,
+          0.015,
+          0.25,
+          m.paper,
+          false,
+          0.12 * side,
+        );
+        const pull = i === 0 && side === 1 ? 0.19 : 0;
+        chair(
+          x + side * (width / 2 + 0.29 + pull),
+          zz,
+          (side * Math.PI) / 2 + pull * 1.35,
+          true,
+        );
       }
+    }
   }
-  bench(-3.59, -3.0);
-  bench(-3.59, -8.62);
-  bench(-3.59, -15.09);
-  table(mt.tableX, mt.tableZ, 1.48, 2.95, true);
-  for (const side of [-1, 1])
-    for (const off of [-0.87, 0.78])
-      chair(mt.tableX + side * 1.06, mt.tableZ + off, (side * Math.PI) / 2);
-  box(4.28, 0.808, -15.7, 0.45, 0.025, 0.32, m.paper);
-  // Lounge sofa, rug, wire table, cushions and reading ottoman.
-  box(4.37, 0.018, -5.2, 3.19, 0.018, 4.4, m.sand);
-  box(5.38, 0.37, -5.26, 1.04, 0.47, 3.16, m.sand, true);
-  box(5.84, 0.7, -5.26, 0.18, 0.72, 3.2, m.desk, true);
-  for (const zz of [-6.79, -3.73])
-    box(5.39, 0.58, zz, 1.09, 0.45, 0.2, m.desk, true);
-  for (let i = 0; i < 3; i++) {
-    box(5.36, 0.61, -6.23 + i * 0.96, 0.84, 0.15, 0.91, m.desk);
-    box(5.68, 0.86, -6.23 + i * 0.96, 0.21, 0.44, 0.76, m.sand);
-  }
-  shadow(5.37, -5.26, 1.7, 3.65);
-  rod(3.43, 0.49, -5.14, 0.53, 0.05, m.dark);
-  for (let i = 0; i < 14; i++) {
-    const a = i * 0.449;
-    rod(
-      3.43 + Math.cos(a) * 0.43,
-      0.26,
-      -5.14 + Math.sin(a) * 0.43,
-      0.012,
-      0.43,
+  const fb = p.frontBench,
+    rear = p.rearBenches;
+  bench(fb.x, fb.z, fb.width, fb.length, 5, true);
+  for (const x of rear.xs) bench(x, rear.z, rear.width, rear.length, 3);
+  rod(fb.x + 0.46, 0.895, -1.51, 0.041, 0.236, m.teal);
+  rod(fb.x + 0.46, 1.031, -1.51, 0.025, 0.04, m.teal);
+  box(fb.x - 0.18, 0.91, fb.z + 0.11, 0.41, 0.27, 0.49, m.dark);
+  box(fb.x - 0.18, 1.05, fb.z + 0.11, 0.39, 0.019, 0.47, m.seat);
+  const cabinetX = p.left + 0.31,
+    cabinetZ = split + 0.72;
+  box(cabinetX, 0.89, cabinetZ, 0.52, 1.78, 0.96, m.desk, true);
+  for (const side of [-1, 1]) {
+    box(
+      cabinetX + 0.268,
+      0.9,
+      cabinetZ + side * 0.237,
+      0.017,
+      1.72,
+      0.468,
+      m.desk,
+    );
+    box(
+      cabinetX + 0.29,
+      0.96,
+      cabinetZ + side * 0.055,
+      0.034,
+      0.16,
+      0.02,
       m.dark,
     );
   }
-  rod(3.43, 0.055, -5.14, 0.46, 0.025, m.dark);
-  collision(3.43, 0.27, -5.14, 1.02, 0.54, 1.02);
-  rod(3.77, 0.26, -7.08, 0.36, 0.48, m.seat);
-  collision(3.77, 0.26, -7.08, 0.7, 0.52, 0.7);
+  rod(cabinetX, 1.81, cabinetZ, 0.065, 0.06, m.dark);
+  rod(cabinetX, 1.94, cabinetZ, 0.035, 0.21, m.brass, 0.097);
+  // Conference table on two white rectangular end frames.
+  const { tableX, tableZ, tableWidth, tableLength } = mt;
+  const tabletop = new T.MeshStandardMaterial({ color: "#817e76", roughness: 0.5 });
+  // Both desks face the lounge. The glass divider runs between the adjoining desks.
+  const officeWall = new T.MeshStandardMaterial({ color: "#aaa8a2", roughness: 0.9 });
+  const deskZ = split + 1.16;
+  for (const [left, right] of [[aisle, dividerX], [dividerX, p.right]]) {
+    const x = (left + right) / 2;
+    box(x, H / 2, split + 0.078, right - left - 0.045, H - 0.04, 0.022, officeWall);
+    for (let rib = left + 0.04; rib < right - 0.02; rib += 0.038)
+      box(rib, H / 2, split + 0.093, 0.012, H - 0.04, 0.014, officeWall);
+    box(x, 0.755, deskZ, 1.55, 0.036, 0.71, tabletop);
+    box(x, 0.53, deskZ - 0.18, 1.43, 0.34, 0.032, m.desk);
+    for (const side of [-1, 1])
+      for (const end of [-1, 1])
+        box(x + side * 0.718, 0.37, deskZ + end * 0.30, 0.045, 0.74, 0.045, m.desk);
+    box(x + 0.52, 0.33, deskZ, 0.42, 0.62, 0.55, officeWall);
+    collision(x, 0.38, deskZ, 1.55, 0.76, 0.71);
+    shadow(x, deskZ, 1.94, 1.24);
+    const chairZ = deskZ - 0.73;
+    box(x, 0.46, chairZ, 0.52, 0.11, 0.5, m.dark);
+    piece(new RoundedBoxGeometry(0.49, 0.68, 0.11, 3, 0.045), m.dark, x, 0.83, chairZ - 0.20, 0, -0.09);
+    piece(new RoundedBoxGeometry(0.43, 0.16, 0.14, 3, 0.048), m.dark, x, 1.2, chairZ - 0.24);
+    for (const side of [-0.25, 0.25]) {
+      box(x + side, 0.56, chairZ, 0.032, 0.2, 0.042, m.metal);
+      box(x + side, 0.655, chairZ, 0.061, 0.047, 0.28, m.dark);
+    }
+    rod(x, 0.25, chairZ, 0.04, 0.34, m.metal);
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 0.4;
+      box(x + Math.sin(a) * 0.13, 0.09, chairZ + Math.cos(a) * 0.13, 0.045, 0.06, 0.30, m.dark, false, a);
+    }
+    collision(x, 0.6, chairZ, 0.55, 1.2, 0.55);
+    for (const side of [-0.38, 0.38])
+      chair(x + side, deskZ + 0.69, 0, false, true);
+    box(x - 0.37, 0.784, deskZ, 0.22, 0.016, 0.29, m.paper, false, 0.15);
+    rod(x + 0.51, 0.89, deskZ - 0.18, 0.031, 0.23, left === aisle ? m.teal : m.metal);
+    const ventZ = deskZ + 0.34;
+    for (let i = 0; i < 4; i++) {
+      rod(x, H - 0.011 - i * 0.005, ventZ, 0.16 - i * 0.03, 0.012, m.metal);
+      rod(x, H - 0.016 - i * 0.005, ventZ, 0.144 - i * 0.03, 0.012, m.ceil);
+    }
+    box(x - 0.55, H - 0.018, deskZ, 0.027, 0.023, 2.4, m.glow);
+  }
+  const storageX = p.right - 0.32, storageZ = split + 0.45;
+  box(storageX, 1.04, storageZ, 0.46, 2.08, 0.68, officeWall, true);
+  for (const side of [-1, 1]) {
+    box(storageX - 0.24, 1.04, storageZ + side * 0.17, 0.016, 2.03, 0.33, officeWall);
+    box(storageX - 0.254, 1.08, storageZ + side * 0.059, 0.025, 0.14, 0.02, m.dark);
+  }
+  box(tableX, 0.748, tableZ, tableWidth, 0.044, tableLength, tabletop);
+  for (const end of [-1, 1]) {
+    const z = tableZ + end * (tableLength / 2 - 0.096);
+    for (const side of [-1, 1])
+      box(tableX + side * (tableWidth / 2 - 0.056), 0.37, z, 0.045, 0.72, 0.065, m.desk);
+    box(tableX, 0.032, z, tableWidth - 0.07, 0.052, 0.065, m.desk);
+  }
+  collision(tableX, 0.385, tableZ, tableWidth, 0.77, tableLength);
+  shadow(tableX, tableZ, tableWidth + 0.9, tableLength + 0.8);
+  for (let i = 0; i < 4; i++) {
+    const z = tableZ + ((i + 0.5) / 4 - 0.5) * tableLength;
+    for (const side of [-1, 1])
+      chair(tableX + side * (tableWidth / 2 + 0.27), z, side * Math.PI / 2, true);
+    rod(tableX, 0.773, z, 0.045, 0.006, m.desk);
+    box(tableX, 0.777, z + 0.015, 0.022, 0.003, 0.009, m.dark);
+  }
+  // Media cabinet against the solid end wall, opposite the blind.
+  const tvX = tableX, cabinetFace = mt.front - 0.49;
+  box(tvX, 0.35, mt.front - 0.28, 1.7, 0.65, 0.43, m.desk, true);
+  for (const side of [-1, 0, 1]) {
+    const x = tvX + side * 0.55;
+    box(x, 0.35, cabinetFace - 0.02, 0.542, 0.595, 0.028, m.desk);
+    box(x + 0.19, 0.48, cabinetFace - 0.045, 0.017, 0.117, 0.025, m.dark);
+  }
+  box(tvX + 1.08, 0.34, mt.front - 0.28, 0.39, 0.65, 0.42, tabletop, true);
+  box(tvX, 1.14, mt.front - 0.26, 1.46, 0.825, 0.045, m.dark);
+  box(tvX, 1.14, mt.front - 0.287, 1.42, 0.785, 0.012, m.screen);
+  for (const side of [-1, 1])
+    box(tvX + side * 0.52, 0.709, mt.front - 0.26, 0.06, 0.067, 0.22, m.dark);
+  box(tvX + 0.68, H - 0.24, mt.front - 0.33, 0.39, 0.19, 0.29, m.desk);
+  box(tvX + 0.76, H - 0.24, mt.front - 0.481, 0.09, 0.08, 0.014, m.dark);
+  box(tvX + 0.68, H - 0.073, mt.front - 0.33, 0.065, 0.15, 0.065, m.metal);
+  // Paired amber pendants at the window end.
+  for (const side of [-1, 1]) {
+    const x = tableX + side * 0.16, z = tableZ - 1.25, y = 2.03 + side * 0.09;
+    rod(x, H - 0.024, z, 0.058, 0.048, m.brass);
+    rod(x, (H + y + 0.14) / 2, z, 0.006, H - y - 0.14, m.dark);
+    rod(x, y + 0.12, z, 0.028, 0.07, m.brass);
+    piece(new T.CylinderGeometry(0.042, 0.104, 0.17, 20, 1, true), m.glass, x, y, z);
+    rod(x, y - 0.012, z, 0.026, 0.081, m.warm);
+  }
+  for (const z of [mt.entryNear - 0.12, tableZ - 0.74]) {
+    box(tableX, H - 0.012, z, 0.43, 0.024, 0.43, m.desk);
+    for (let i = 0; i < 3; i++) {
+      const size = 0.35 - i * 0.095;
+      box(tableX, H - 0.028 - i * 0.01, z, size, 0.016, size, m.dark);
+      box(tableX, H - 0.035 - i * 0.01, z, size - 0.029, 0.013, size - 0.029, m.desk);
+    }
+  }
+  // Looking in from the aisle, the sofa follows the right-hand wall.
+  const sofaX = 2.98,
+    sofaZ = -0.65;
+  box(sofaX, 0.028, -1.67, 2.88, 0.018, 1.65, m.sand);
+  box(sofaX, 0.34, sofaZ, 2.86, 0.43, 0.87, m.sofa, true);
+  box(sofaX, 0.63, -0.255, 2.88, 0.72, 0.235, m.sofa, true);
+  for (const side of [-1, 1])
+    box(sofaX + side * 1.38, 0.54, sofaZ, 0.19, 0.45, 0.93, m.sofa, true);
+  box(sofaX, 0.565, sofaZ - 0.06, 2.63, 0.13, 0.71, m.sofa);
+  const weave = document.createElement("canvas");
+  weave.width = weave.height = 64;
+  const wg = weave.getContext("2d")!;
+  wg.fillStyle = "#b3a99a";
+  wg.fillRect(0, 0, 64, 64);
+  wg.strokeStyle = "#615f56";
+  wg.lineWidth = 7;
+  for (let i = -64; i < 96; i += 32) {
+    wg.beginPath();
+    wg.moveTo(i, 0);
+    for (let y = 0; y < 64; y += 16) {
+      wg.lineTo(i + y, y + 16);
+      wg.lineTo(i + y + 16, y + 16);
+    }
+    wg.stroke();
+  }
+  const textile = new T.CanvasTexture(weave);
+  textile.colorSpace = T.SRGBColorSpace;
+  textile.wrapS = textile.wrapT = T.RepeatWrapping;
+  textile.repeat.set(2, 2);
+  const cushion = new T.MeshStandardMaterial({ map: textile, roughness: 0.98 });
+  for (const side of [-1, 1])
+    piece(
+      new RoundedBoxGeometry(0.48, 0.47, 0.14, 3, 0.075),
+      cushion,
+      sofaX + side * 0.85,
+      0.829,
+      -0.49,
+      side * 0.1,
+      0.18,
+      side * 0.075,
+    );
+  shadow(sofaX, sofaZ, 3.45, 1.5);
+  const tx = p.right - 0.57,
+    tz = -2.29;
+  const top = new T.CylinderGeometry(1, 1, 0.034, 36);
+  top.scale(0.35, 1, 0.48);
+  piece(top, m.dark, tx, 0.44, tz);
+  const ring = new T.TorusGeometry(1, 0.033, 8, 40);
+  ring.rotateX(Math.PI / 2);
+  ring.scale(0.32, 0.47, 0.44);
+  piece(ring, m.dark, tx, 0.045, tz);
+  for (const z of [-0.36, 0.36]) rod(tx, 0.235, tz + z, 0.016, 0.38, m.dark);
+  box(tx, 0.47, tz, 0.16, 0.025, 0.235, m.paper, false, -0.1);
+  collision(tx, 0.23, tz, 0.7, 0.46, 0.96);
+  rod(tx, 0.245, -1.31, 0.26, 0.48, m.seat);
+  collision(tx, 0.245, -1.31, 0.52, 0.49, 0.52);
   function plant(x: number, z: number) {
     rod(x, 0.26, z, 0.26, 0.48, m.sand, 0.22);
     collision(x, 0.33, z, 0.5, 0.65, 0.5);
@@ -612,40 +826,60 @@ export function buildOffice(finishes: Finishes) {
     }
     shadow(x, z, 0.92, 0.92);
   }
-  plant(-1.46, -1.13);
-  plant(5.62, -9.72);
-  plant(5.59, -17.93);
-  for (const z of [-3, -8.65, -15.1]) {
-    // Recessed ceiling tray, pendant canopy, and return-air grille.
-    for (const dx of [-1.36, 1.36])
-      box(-3.59 + dx, H - 0.075, z, 0.15, 0.15, 3.9, m.ceil);
-    for (const dz of [-1.92, 1.92])
-      box(-3.59, H - 0.075, z + dz, 2.8, 0.15, 0.13, m.ceil);
-    box(-3.59, H - 0.035, z, 1.7, 0.055, 0.13, m.dark);
-    box(0.85, H - 0.014, z + 0.72, 0.53, 0.027, 0.43, m.metal);
-    for (let j = 0; j < 6; j++)
-      box(0.85, H - 0.031, z + 0.56 + j * 0.061, 0.42, 0.012, 0.018, m.dark);
-    for (const xx of [-0.95, 2.8, 5.1]) {
-      rod(xx, H - 0.02, z + 0.8, 0.079, 0.042, m.metal);
-      rod(xx, H - 0.044, z + 0.8, 0.059, 0.009, m.glow);
-    }
+  plant(-1.33, -0.52);
+  // One recessed tray with five staggered glass jars over the front bench.
+  for (const sx of [p.left + 0.26, -aisle - 0.21])
+    box(sx, H - 0.07, fb.z, 0.27, 0.14, -split - 0.27, m.ceil);
+  for (const z of [-0.24, split + 0.25])
+    box(
+      p.left + bayWidth / 2,
+      H - 0.07,
+      z,
+      bayWidth - 0.34,
+      0.14,
+      0.28,
+      m.ceil,
+    );
+  for (let i = 0; i < 5; i++) {
+    const z = fb.z + (i - 2) * 0.36,
+      y = i % 2 ? 2.23 : 2.06;
+    rod(fb.x, H - 0.028, z, 0.069, 0.055, m.dark);
+    rod(fb.x, (H + y + 0.18) / 2, z, 0.006, H - y - 0.18, m.dark);
+    rod(fb.x, y + 0.135, z, 0.023, 0.11, m.brass);
+    const jar = new T.LatheGeometry(
+      [
+        [0.068, -0.108],
+        [0.087, -0.102],
+        [0.092, -0.066],
+        [0.089, 0.038],
+        [0.077, 0.087],
+        [0.035, 0.101],
+      ].map(([r, h]) => new T.Vector2(r, h)),
+      24,
+    );
+    piece(jar, m.glass, fb.x, y, z);
+    rod(fb.x, y - 0.01, z, 0.019, 0.093, m.warm);
+    rod(fb.x, y + 0.084, z, 0.043, 0.03, m.brass);
   }
-  for (const z of [-3, -8.65, -15.1]) {
-    for (let i = 0; i < 4; i++) {
-      const xx = -4.28 + i * 0.47,
-        yy = 2.23 + (i % 2) * 0.14;
-      rod(xx, (H + yy) / 2, z, 0.009, H - yy, m.dark);
-      rod(xx, yy, z, 0.107, 0.2, m.metal, 0.045);
-      rod(xx, yy - 0.103, z, 0.088, 0.012, m.glow);
-      const bulb = new T.SphereGeometry(0.041, 12, 8);
-      piece(bulb, m.glow, xx, yy - 0.109, z);
-    }
-    box(0.12, H - 0.043, z, 0.045, 0.05, 2.48, m.warm);
+  box(0.64, H - 0.025, split / 2, 0.034, 0.035, -split - 0.25, m.glow);
+  for (const [x, z] of [
+    [-4.7, -1.9],
+    [-4.7, -4.55],
+    [2.28, -1.75],
+    [4.74, -1.73],
+    [2.94, -4.94],
+    [-3.2, -7.25],
+    [0.4, -11.2],
+    [3.6, -8.72],
+  ]) {
+    box(x, H - 0.018, z, 0.15, 0.032, 0.15, m.metal);
+    box(x, H - 0.037, z, 0.123, 0.012, 0.123, m.glow);
   }
-  for (const z of [-6, -11, -16]) {
-    box(3.8, 2.63, z, 1.48, 0.08, 0.085, m.dark);
-    box(3.8, 2.586, z, 1.43, 0.014, 0.07, m.glow);
-    for (const xx of [3.19, 4.4]) rod(xx, 2.85, z, 0.008, 0.43, m.dark);
+  for (const x of rear.xs) {
+    box(x, 2.39, rear.z, 0.098, 0.08, 1.3, m.dark);
+    box(x, 2.345, rear.z, 0.08, 0.012, 1.26, m.glow);
+    for (const zz of [-0.54, 0.54])
+      rod(x, 2.74, rear.z + zz, 0.006, 0.64, m.dark);
   }
   for (const [mat, list] of bits) {
     const geometry = mergeGeometries(list)!;
@@ -653,7 +887,9 @@ export function buildOffice(finishes: Finishes) {
     const mesh = new T.Mesh(geometry, mat);
     mesh.castShadow =
       !mat.transparent &&
-      ![m.wall, m.ceil, m.tile, m.hallTile].some((shell) => shell === mat);
+      ![m.wall, m.plaster, m.ceil, m.tile, m.hallTile].some(
+        (shell) => shell === mat,
+      );
     mesh.receiveShadow = true;
     group.add(mesh);
   }
@@ -667,12 +903,13 @@ export function buildOffice(finishes: Finishes) {
     h: number,
     d: number,
     mat: T.Material,
+    pivot = door,
   ) {
     const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
     mesh.position.set(x, y, z);
     mesh.castShadow = !mat.transparent;
     mesh.receiveShadow = true;
-    door.add(mesh);
+    pivot.add(mesh);
   }
   doorBox(half, 1.25, 0, p.door.width, 2.5, 0.038, m.glass);
   doorBox(
@@ -708,9 +945,30 @@ export function buildOffice(finishes: Finishes) {
   }
   for (const y of [0.25, 2.26]) doorBox(0.037, y, 0, 0.1, 0.16, 0.083, m.metal);
   group.add(door);
+  function officeLeaf(x: number, z: number) {
+    const pivot = new T.Group();
+    pivot.position.set(x, 0, z);
+    pivot.rotation.y = Math.PI / 2;
+    doorBox(doorWidth / 2, doorHeight / 2, 0, doorWidth - 0.012, doorHeight - 0.024, 0.018, m.glass, pivot);
+    doorBox(doorWidth / 2, filmY, 0, doorWidth - 0.014, filmHeight, 0.021, privacyFilm, pivot);
+    for (const y of [0.065, doorHeight - 0.055])
+      doorBox(0.095, y, 0, 0.18, 0.082, 0.052, m.metal, pivot);
+    for (const side of [-1, 1]) {
+      doorBox(doorWidth - 0.105, 1.07, side * 0.071, 0.028, 0.33, 0.028, m.metal, pivot);
+      for (const y of [0.93, 1.21])
+        doorBox(doorWidth - 0.105, y, side * 0.038, 0.025, 0.022, 0.075, m.metal, pivot);
+    }
+    group.add(pivot);
+    return pivot;
+  }
+  const aisleLeaf = officeLeaf(aisle, aisleDoorZ);
+  officeLeaf(loungeDoorX, lounge.back);
+  collision(loungeDoorX, doorHeight / 2, lounge.back - doorWidth / 2, 0.035, doorHeight, doorWidth);
   return {
     group,
     door,
+    aisleLeaf,
+    curtains,
     obstacles,
     dispose() {
       const mats = new Set<T.Material>(),

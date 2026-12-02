@@ -8,7 +8,7 @@ import { applyDaylight, polishedFloor } from "../lib/daylight";
 import { loadFinishes, type Finishes } from "../lib/materials";
 import { buildOffice } from "../lib/office";
 import { createVisitor } from "../lib/visitor";
-import { plan, route, locationAt } from "../lib/plan";
+import { courtyardWindow, plan, route, locationAt } from "../lib/plan";
 import type { SceneProps, Action } from "../lib/types";
 const init = R.init();
 const damp = (v: number, target: number, k: number, dt: number) =>
@@ -36,6 +36,17 @@ function createGame(finishes: Finishes) {
       R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 1.25, 0),
     );
   world.createCollider(R.ColliderDesc.cuboid(half, 1.25, 0.035), hinge);
+  const { doorWidth, doorHeight, aisleDoorZ } = plan.offices;
+  const aisleHinge = world.createRigidBody(
+    R.RigidBodyDesc.kinematicPositionBased()
+      .setTranslation(plan.aisleHalfWidth, 0, aisleDoorZ)
+      .setRotation(office.aisleLeaf.quaternion),
+  );
+  world.createCollider(
+    R.ColliderDesc.cuboid(doorWidth / 2, doorHeight / 2, 0.018)
+      .setTranslation(doorWidth / 2, doorHeight / 2, 0),
+    aisleHinge,
+  );
   const body = world.createRigidBody(
     R.RigidBodyDesc.kinematicPositionBased().setTranslation(
       plan.spawn.x,
@@ -43,8 +54,9 @@ function createGame(finishes: Finishes) {
       plan.spawn.z,
     ),
   );
-  applyDaylight(office.group, finishes["window-light"]);
-  applyDaylight(visitor.model, finishes["window-light"]);
+  const curtainOpening = new T.Uniform(0);
+  applyDaylight(office.group, finishes["window-light"], curtainOpening);
+  applyDaylight(visitor.model, finishes["window-light"], curtainOpening);
   const reflection = polishedFloor(finishes.terrazzo);
   const ink = document.createElement("canvas");
   ink.width = ink.height = 64;
@@ -78,6 +90,9 @@ function createGame(finishes: Finishes) {
     visitor,
     world,
     hinge,
+    aisleHinge,
+    curtainOpening,
+    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)"),
     body,
     player,
     controller,
@@ -92,17 +107,21 @@ function World(props: SceneProps) {
   const [cameraProbe] = useState(() => new R.Ball(0.14));
   const game = useRef<ReturnType<typeof createGame> | null>(null);
   const { gl, scene, camera, size, setDpr } = useThree();
-  useEffect(() => {
-    if (camera instanceof T.PerspectiveCamera) {
-      const aspect = size.width / Math.max(1, size.height);
-      camera.fov = T.MathUtils.lerp(
-        props.firstPerson ? 82 : 77,
-        props.firstPerson ? 67 : 49,
-        T.MathUtils.smoothstep(aspect, 0.5, 1.1),
-      );
-      camera.updateProjectionMatrix();
-    }
-  }, [camera, size.width, size.height, props.firstPerson]);
+  const landscape = T.MathUtils.smoothstep(
+    size.width / Math.max(1, size.height),
+    0.5,
+    1.1,
+  );
+  const standardFov = T.MathUtils.lerp(
+    props.firstPerson ? 82 : 77,
+    props.firstPerson ? 67 : 49,
+    landscape,
+  );
+  const targetFov =
+    standardFov +
+    (props.wideAngle
+      ? T.MathUtils.lerp(13, props.firstPerson ? 12 : 18, landscape)
+      : 0);
   const keys = useRef(new Set<string>());
   const [debug] = useState(() =>
     new URLSearchParams(location.search).has("inspect"),
@@ -116,6 +135,9 @@ function World(props: SceneProps) {
     distance: 2.5,
     doorAngle: 0,
     open: false,
+    aisleDoorOpen: false,
+    curtainsOpen: false,
+    curtainTravel: 0,
     time: 0,
     stage: 0,
     fast: false,
@@ -257,6 +279,11 @@ function World(props: SceneProps) {
       pr = latest.current,
       input = pr.input.current,
       dt = Math.min(rawDt, 0.06);
+    if (camera instanceof T.PerspectiveCamera && camera.fov !== targetFov) {
+      const next = damp(camera.fov, targetFov, 9, dt);
+      camera.fov = Math.abs(targetFov - next) < 0.02 ? targetFov : next;
+      camera.updateProjectionMatrix();
+    }
     // Reduce only the canvas resolution when sustained frame time exceeds budget.
     if (!pr.paused && !document.hidden && rawDt < 1) {
       s.frameCount++;
@@ -283,12 +310,20 @@ function World(props: SceneProps) {
     const area = locationAt(pos.x, pos.z);
     if (!s.open && Math.abs(pos.z) < 1.95 && Math.abs(pos.x) < 1.68)
       action = "Enter studio";
+    if (!pr.guided && !s.aisleDoorOpen &&
+        Math.abs(pos.x - plan.aisleHalfWidth) < 1.15 &&
+        Math.abs(pos.z - (plan.offices.aisleDoorZ - plan.offices.doorWidth / 2)) < 0.7)
+      action = "Open office door";
     if (
       area === "Meeting room" &&
-      Math.abs(pos.x - plan.meeting.tableX) < 2 &&
-      Math.abs(pos.z - plan.meeting.tableZ) < 2.55
+      Math.abs(pos.x - plan.meeting.tableX) < plan.meeting.tableWidth / 2 + 0.78 &&
+      Math.abs(pos.z - plan.meeting.tableZ) < plan.meeting.tableLength / 2 + 0.62
     )
       action = "Discuss your project";
+    if (!pr.guided && area === "Shared workspace" &&
+        pos.z < courtyardWindow.z + 2.45 &&
+        pos.x > courtyardWindow.left && pos.x < courtyardWindow.right)
+      action = s.curtainsOpen ? "Close curtains" : "Open curtains";
     if (frozen) {
       keys.current.clear();
       s.vx = s.vz = 0;
@@ -309,19 +344,22 @@ function World(props: SceneProps) {
         else if (dist < 0.075) {
           s.fast = false;
           if (s.stage === 0) s.open = true;
+          const atWindow = "openCurtains" in w;
+          if (atWindow) s.curtainsOpen = true;
           if (s.stage === route.length - 1) {
             s.finished = true;
             pr.onFinish();
           } else {
             s.stage++;
-            s.hold = s.stage === 1 ? 0.85 : 0.49;
+            s.hold = atWindow ? 3.15 : s.stage === 1 ? 0.85 : 0.49;
           }
         } else {
           const speed = Math.min(s.fast ? 8 : 1.65, dist / Math.max(0.08, dt));
           tx = (dx / dist) * speed;
           tz = (dz / dist) * speed;
         }
-        s.yaw += angleDiff(w.look, s.yaw) * (1 - Math.exp(-3 * dt));
+        const look = s.hold > 0 && s.stage > 0 ? route[s.stage - 1].look : w.look;
+        s.yaw += angleDiff(look, s.yaw) * (1 - Math.exp(-3 * dt));
         s.pitch = damp(s.pitch, 0.088, 4, dt);
       } else if (!pr.guided) {
         s.yaw += input.dx * 0.005;
@@ -344,6 +382,9 @@ function World(props: SceneProps) {
         tz = ((-Math.cos(s.yaw) * f + Math.sin(s.yaw) * right) / norm) * 2.5;
         if (input.interact !== s.lastAction) {
           if (action === "Enter studio") s.open = true;
+          if (action === "Open office door") s.aisleDoorOpen = true;
+          if (action === "Open curtains" || action === "Close curtains")
+            s.curtainsOpen = action === "Open curtains";
           if (action === "Discuss your project") {
             tx = tz = s.vx = s.vz = 0;
             keys.current.clear();
@@ -355,6 +396,13 @@ function World(props: SceneProps) {
     input.dx = input.dy = 0;
     s.lastAction = input.interact;
     s.lastSkip = input.skip;
+    const curtainTarget = Number(s.curtainsOpen);
+    if (!frozen && s.curtainTravel !== curtainTarget) {
+      const step = g.reducedMotion.matches ? 1 : dt / 1.85;
+      s.curtainTravel += T.MathUtils.clamp(curtainTarget - s.curtainTravel, -step, step);
+      g.curtainOpening.value = T.MathUtils.smoothstep(s.curtainTravel, 0, 1);
+      g.office.curtains.setOpening(g.curtainOpening.value);
+    }
     if (!frozen)
       s.doorAngle = damp(s.doorAngle, s.open ? Math.PI * 0.505 : 0, 5.4, dt);
     const half = plan.door.width / 2;
@@ -370,6 +418,12 @@ function World(props: SceneProps) {
       z: 0,
       w: Math.cos(s.doorAngle / 2),
     });
+    if (!frozen && s.aisleDoorOpen && g.office.aisleLeaf.rotation.y > 0) {
+      const angle = damp(g.office.aisleLeaf.rotation.y, 0, 5.4, dt);
+      g.office.aisleLeaf.rotation.y = angle < 0.002 ? 0 : angle;
+      g.aisleHinge.setNextKinematicRotation(g.office.aisleLeaf.quaternion);
+      gl.shadowMap.needsUpdate = true;
+    }
     s.vx = damp(s.vx, tx, tx === 0 ? 19 : 10, dt);
     s.vz = damp(s.vz, tz, tz === 0 ? 19 : 10, dt);
     g.controller.computeColliderMovement(g.player, {
@@ -412,7 +466,7 @@ function World(props: SceneProps) {
         },
         pivot = { x, y: 1.52, z };
       const tight = T.MathUtils.smoothstep(Math.abs(z - 0.03), 0.3, 2.0),
-        desired = 1.0 + tight * 1.7;
+        desired = 1.0 + tight * (pr.wideAngle ? 2.35 : 1.7);
       const hit = g.world.castShape(
         pivot,
         { x: 0, y: 0, z: 0, w: 1 },
@@ -460,7 +514,9 @@ function World(props: SceneProps) {
         z,
         yaw: s.yaw,
         door: s.doorAngle,
+        curtainOpening: g.curtainOpening.value,
         firstPerson: pr.firstPerson,
+        fov: camera instanceof T.PerspectiveCamera ? camera.fov : null,
         avatarVisible: g.visitor.model.visible,
         dist: pr.firstPerson ? 0 : s.distance,
         camera: camera.position.toArray(),
@@ -540,25 +596,25 @@ export default function StudioScene(props: SceneProps) {
         distance={9}
       />
       <pointLight
-        position={[-3.7, 3.32, -7.5]}
+        position={[-3.25, 2.92, -3.16]}
         intensity={13}
-        color="#f7dfcd"
+        color="#f4f6ff"
         distance={10}
       />
       <pointLight
-        position={[3.95, 3.26, -5.2]}
+        position={[3.72, 2.96, -1.85]}
         intensity={7.8}
-        color="#ffd1a8"
+        color="#fff6e9"
         distance={8}
       />
       <pointLight
-        position={[0.4, 3.44, -16.6]}
+        position={[-2.12, 3.02, -10.2]}
         intensity={20}
         color="#cfdfff"
         distance={13}
       />
       <pointLight
-        position={[4.2, 3.35, -14.5]}
+        position={[3.7, 2.97, -10.6]}
         intensity={12}
         color="#fbd8c5"
         distance={8}

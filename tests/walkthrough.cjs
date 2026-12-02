@@ -24,6 +24,13 @@ async function walkthrough(browser, mobile) {
   const label = mobile ? "mobile" : "desktop",
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (message) => {
+    if (
+      message.type() === "error" &&
+      /shader|VALIDATE_STATUS/i.test(message.text())
+    )
+      errors.push(message.text().slice(0, 600));
+  });
 
   const ok = (msg) => console.log(label + " PASS " + msg);
   const state = () =>
@@ -159,6 +166,15 @@ async function walkthrough(browser, mobile) {
     await page.waitForSelector("canvas[data-visit]", { timeout: 60000 });
     await wait((s) => s.area === "Entrance hall");
     const opening = await state();
+    const lens = page.getByRole("button", { name: "Wide angle", exact: true });
+    assert.equal(await lens.getAttribute("aria-pressed"), "true");
+    const wide = await wait((s) => s.fov >= (mobile ? 87 : 66.9));
+    await lens.click();
+    const standard = await wait((s) => s.fov < wide.fov - 10);
+    assert(Math.hypot(standard.x - wide.x, standard.z - wide.z) < 0.001);
+    await lens.click();
+    await wait((s) => s.fov >= wide.fov - 0.1);
+    ok("Wide and standard lenses change the field of view in place");
     const eyes = await changeView(true);
     assert(Math.hypot(eyes.x - opening.x, eyes.z - opening.z) < 0.001);
     assert.equal(eyes.yaw, opening.yaw);
@@ -192,27 +208,63 @@ async function walkthrough(browser, mobile) {
     if (mobile) await page.getByRole("button", { name: /Enter studio/ }).tap();
     else await page.keyboard.press("e");
     await wait((s) => s.door > 1.4);
-    await move("w", (s) => s.z < -2.6);
+    await move("w", (s) => s.z < -1.58);
     s = await state();
     assert(s.firstPerson && s.dist === 0);
     await changeView(false);
     await wait((s) => s.dist > tight + 0.6);
     assert(s.area === "Wooden passage");
     ok("Working hinge, traversable threshold, camera retracts then expands");
-    await move("w", (s) => s.z < -8.32);
-    await move("a", (s) => s.x < -1.99);
+    await move("d", (s) => s.x > 2.35);
+    assert.equal((await state()).area, "Lounge");
+    await hold("w");
+    await wait((s) => s.z < -2.45);
+    await sleep(380);
+    await release("w");
+    assert((await state()).z > -2.56);
+    ok(
+      "Entered the sofa nook from the passage and stopped at its frosted partition",
+    );
+    await move("d", (s) => s.x > 3.72);
+    await move("w", (s) => s.z < -3.40);
+    assert.equal((await state()).area, "Lounge-side office");
+    await move("s", (s) => s.z > -2.30);
+    assert.equal((await state()).area, "Lounge");
+    ok("Entered and left the second glass office through the lounge doorway");
+    await move("a", (s) => s.x < 0.15);
+    await move("w", (s) => s.z < -3.05);
+    await move("a", (s) => s.x < -1.35);
     await hold("a");
     await sleep(550);
     await release("a");
     s = await state();
-    assert(s.x > -3.0);
-    ok("Workspace furnishings stop lateral movement");
-    await move("d", (s) => s.x > 2.55);
-    assert.equal((await state()).area, "Lounge");
-    await move("a", (s) => s.x < 0.2);
-    ok("Lounge accessible from shared workspace");
-    await move("w", (s) => s.z < -12.2);
-    await move("d", (s) => s.x > 3.48);
+    assert.equal(s.area, "Shared workspace");
+    assert(s.x > -2.24 && s.x < -1.46);
+    ok("The front bench and chairs block movement from the aisle");
+    await move("d", (s) => s.x > -0.1);
+    await move("w", (s) => s.z < -3.71);
+    await hold("d");
+    await wait((s) => s.x > 0.60);
+    await sleep(400);
+    await release("d");
+    s = await state();
+    assert(s.x < 0.65 && s.action === "Open office door");
+    if (mobile) await page.getByRole("button", { name: /Open office door/ }).tap();
+    else await page.keyboard.press("e");
+    await move("d", (s) => s.x > 1.70);
+    assert.equal((await state()).area, "Aisle office");
+    await hold("d");
+    await wait((s) => s.x > 2.84);
+    await sleep(350);
+    await release("d");
+    assert((await state()).x < 2.90);
+    await move("a", (s) => s.x < 0.26);
+    ok("Opened the aisle office, stopped at the shared glass divider and returned to the passage");
+    await move("w", (s) => s.z < -7.0);
+    assert.equal((await state()).area, "Shared workspace");
+    await move("d", (s) => s.x > 0.95);
+    await move("w", (s) => s.z < -8.35);
+    await move("d", (s) => s.x > 3.35);
     await move("w", (s) => s.action === "Discuss your project");
     s = await state();
     assert.equal(s.area, "Meeting room");
@@ -276,6 +328,7 @@ async function walkthrough(browser, mobile) {
     await page
       .getByText("FREE EXPLORATION", { exact: true })
       .waitFor({ state: "attached", timeout: 30000 });
+    await wait((s) => s.area === "Meeting room" && s.action === "Discuss your project");
     ok("Guided visit pauses, resumes, skips and finishes at meeting table");
     await page.getByRole("button", { name: "Exit visit" }).click();
     await page

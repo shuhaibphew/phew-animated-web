@@ -68,6 +68,7 @@ export default function Visit() {
     [status, setStatus] = useState(initial),
     [guidePaused, setGuidePaused] = useState(false),
     [firstPerson, setFirstPerson] = useState(false),
+    [wideAngle, setWideAngle] = useState(true),
     [full, setFull] = useState(false),
     [session, setSession] = useState(0),
     [slow, setSlow] = useState(false);
@@ -313,6 +314,7 @@ export default function Visit() {
               <SceneBoundary key={session} fail={fallback}>
                 <Scene
                   firstPerson={firstPerson}
+                  wideAngle={wideAngle}
                   input={input}
                   paused={!!modal}
                   guided={mode === "guide"}
@@ -352,6 +354,20 @@ export default function Visit() {
                 {status.area}
               </span>
               <div className="visit-buttons">
+                {status.ready && (
+                  <button
+                    className="game-btn lens-toggle"
+                    aria-pressed={wideAngle}
+                    title={
+                      wideAngle
+                        ? "Switch to the standard lens"
+                        : "Show more of the room"
+                    }
+                    onClick={() => setWideAngle((wide) => !wide)}
+                  >
+                    <Icon name="lens" size={16} /> Wide angle
+                  </button>
+                )}
                 {status.ready && (
                   <button
                     className="game-btn"

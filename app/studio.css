@@ -492,6 +492,20 @@ kbd {
   align-items: flex-start;
   gap: 6px;
 }
+.lens-toggle[aria-pressed="true"] {
+  background: #eee9dd;
+  color: #20231e;
+}
+@media (max-width: 580px) {
+  .visit-top {
+    flex-wrap: wrap;
+  }
+  .visit-buttons {
+    margin-left: auto;
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
+}
 @media (max-width: 420px) {
   .visit-top .game-btn,
   .visit-top .place {

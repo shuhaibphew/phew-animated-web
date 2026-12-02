@@ -2,9 +2,11 @@ export type Area =
   | "Entrance hall"
   | "Wooden passage"
   | "Shared workspace"
+  | "Aisle office"
+  | "Lounge-side office"
   | "Meeting room"
   | "Lounge";
-export type Action = "" | "Enter studio" | "Discuss your project";
+export type Action = "" | "Enter studio" | "Open office door" | "Open curtains" | "Close curtains" | "Discuss your project";
 export type Input = {
   x: number;
   forward: number;
@@ -21,6 +23,7 @@ export type SceneStatus = {
 };
 export type SceneProps = {
   firstPerson: boolean;
+  wideAngle: boolean;
   input: React.RefObject<Input>;
   paused: boolean;
   guided: boolean;
