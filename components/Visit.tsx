@@ -1,16 +1,20 @@
 "use client";
 import { Component, useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import type { Input, SceneStatus } from "../lib/types";
+import type { Input, SceneProps, SceneStatus } from "../lib/types";
 import { photos, rooms } from "../lib/photos";
 import Contact, { Dialog } from "./Contact";
 import Icon from "./Icon";
 import RoomPreview from "./RoomPreview";
+import WorkShowcase from "./WorkShowcase";
+import CourtyardFilm from "./CourtyardFilm";
 const Scene = dynamic(() => import("./StudioScene"), { ssr: false });
 const initial: SceneStatus = {
   area: "Entrance hall",
   action: "",
   ready: false,
+  meetingSeated: false,
+  usingRemote: false,
   stage: 0,
 };
 class SceneBoundary extends Component<
@@ -28,6 +32,8 @@ class SceneBoundary extends Component<
     return this.state.error ? null : this.props.children;
   }
 }
+const studioReel = "/media/studio-reel.mp4";
+
 function Brand() {
   return (
     <span className="brand">
@@ -60,7 +66,10 @@ function KeyHints() {
 }
 export default function Visit() {
   const [mode, setMode] = useState<"poster" | "walk" | "guide">("poster"),
-    [modal, setModal] = useState<"" | "contact" | "photos" | "preview">(""),
+    [modal, setModal] = useState<"" | "contact" | "photos" | "preview" | "courtyard" | "flight">(""),
+    [startLocation, setStartLocation] = useState<SceneProps["startLocation"]>("entrance"),
+    [fromWindow, setFromWindow] = useState(false),
+    [shotPaused, setShotPaused] = useState(false),
     [photo, setPhoto] = useState(1),
     [room, setRoom] = useState(0),
     [setupShown, setSetupShown] = useState(false),
@@ -72,12 +81,34 @@ export default function Visit() {
     [full, setFull] = useState(false),
     [session, setSession] = useState(0),
     [slow, setSlow] = useState(false);
+  const [showWorks, setShowWorks] = useState(false);
+  const [wideTvView, setWideTvView] = useState(false);
+  const togglePerspective = useCallback(() => {
+    if (!status.usingRemote) setFirstPerson((first) => !first);
+  }, [status.usingRemote]);
+  const [tvVideo, setTvVideo] = useState<HTMLVideoElement | null>(null);
+  useEffect(() => {
+    if (!tvVideo) return;
+    let watching = true;
+    tvVideo.play().catch(() => {
+      if (watching) {
+        setShowWorks(false);
+        setNotice("The TV video could not be played.");
+      }
+    });
+    return () => { watching = false; tvVideo.pause(); };
+  }, [tvVideo]);
+  const seatedInMeeting = mode === "walk" && status.ready && status.meetingSeated;
+  useEffect(() => {
+    if (!seatedInMeeting) setShowWorks(false);
+  }, [seatedInMeeting]);
   const input = useRef<Input>({
       x: 0,
       forward: 0,
       dx: 0,
       dy: 0,
       interact: 0,
+      showWorks: 0,
       skip: 0,
     }),
     drag = useRef<{ id: number; x: number; y: number } | null>(null),
@@ -99,6 +130,11 @@ export default function Visit() {
     resetTouch();
     setModal("contact");
   }, [resetTouch]);
+  const openCourtyard = useCallback(() => {
+    resetTouch();
+    setShotPaused(false);
+    setModal(matchMedia("(prefers-reduced-motion: reduce)").matches ? "courtyard" : "flight");
+  }, [resetTouch]);
   const end = () => {
     resetTouch();
     setMode("poster");
@@ -106,7 +142,7 @@ export default function Visit() {
     setGuidePaused(false);
     setSlow(false);
   };
-  function begin(next: "walk" | "guide") {
+  const begin = useCallback((next: "walk" | "guide", location: SceneProps["startLocation"] = "entrance") => {
     resetTouch();
     setModal("");
     setNotice("");
@@ -114,10 +150,23 @@ export default function Visit() {
     setStatus(initial);
     setSlow(false);
     setSetupShown(true);
-    setFirstPerson(false);
+    setStartLocation(location);
+    setFirstPerson(location === "workspace" || location === "meeting");
     setSession((n) => n + 1);
     setMode(next);
-  }
+  }, [resetTouch]);
+  const startCourtyard = useCallback((inside = false) => {
+    setFromWindow(inside);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) setModal("courtyard");
+    else begin("walk", "window");
+  }, [begin]);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.has("courtyard")) startCourtyard(params.get("courtyard") === "window");
+    else if (params.has("meeting")) begin("walk", "meeting");
+    else if (params.has("workspace")) begin("walk", "workspace");
+    else if (params.has("lounge")) begin("walk", "lounge");
+  }, [begin, startCourtyard]);
   useEffect(() => {
     if (!active || !status.ready) return;
     const timer = setTimeout(() => setSetupShown(false), 600);
@@ -131,12 +180,16 @@ export default function Visit() {
   const fallback = useCallback(() => {
     resetTouch();
     setMode("poster");
+    if (startLocation === "window" || modal === "flight") {
+      setModal("courtyard");
+      return;
+    }
     setPhoto(1);
     setNotice(
       "The 3D scene couldn’t start on this device. Explore the studio in photos.",
     );
     setModal("photos");
-  }, [resetTouch]);
+  }, [resetTouch, startLocation, modal]);
   const finishGuide = useCallback(() => {
     setMode("walk");
     setGuidePaused(false);
@@ -177,12 +230,12 @@ export default function Visit() {
         !e.altKey
       ) {
         e.preventDefault();
-        setFirstPerson((current) => !current);
+        togglePerspective();
       }
     };
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [active, status.ready, modal]);
+  }, [active, status.ready, modal, togglePerspective]);
   function lookStart(e: React.PointerEvent<HTMLDivElement>) {
     if (mode !== "walk" || modal || e.button !== 0 || drag.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -210,12 +263,12 @@ export default function Visit() {
       knob.current.style.transform =
         "translate(" + x * 23 + "px," + y * 23 + "px)";
   }
-  const close = () => {
+  const close = useCallback(() => {
     setModal("");
     setNotice("");
-  };
+  }, []);
   return (
-    <main ref={view} className={"app " + (active ? "playing" : "")}>
+    <main ref={view} className={"app " + (active ? "playing " : "") + (modal === "flight" ? "in-flight" : "")}>
       <header>
         <button
           className="home"
@@ -233,9 +286,9 @@ export default function Visit() {
             <Icon name="camera" size={17} />
             <span>Photo tour</span>
           </button>
-          <button className="contact-nav" onClick={openContact}>
+          {!seatedInMeeting && <button className="contact-nav" onClick={openContact}>
             Discuss your project <Icon name="message" size={15} />
-          </button>
+          </button>}
         </nav>
       </header>
       <section
@@ -278,8 +331,8 @@ export default function Visit() {
                 </em>
               </h1>
               <p>
-                Step inside our studio. Explore the space at your own pace or
-                let us show you around.
+                Open the studio door, take a seat in the lounge, or raise the
+                blinds to catch the sunlight over the courtyard.
               </p>
               <div className="actions">
                 <button className="primary" onClick={() => begin("walk")}>
@@ -292,13 +345,10 @@ export default function Visit() {
                 </button>
               </div>
             </div>
-            <div className="scene-tag">
-              <span className="viewfinder" />
-              <div>
-                <small>OPENING VIEW</small>
-                <strong>Entrance hall</strong>
-              </div>
-            </div>
+            <a className="work-link" href="#work">Selected work</a>
+            <button className="courtyard-link" onClick={() => startCourtyard()}>
+              <Icon name="film" size={20} /> Courtyard cinematic
+            </button>
           </>
         )}
         {active && (
@@ -311,17 +361,36 @@ export default function Visit() {
                 if (drag.current?.id === e.pointerId) drag.current = null;
               }}
             >
+              {seatedInMeeting && showWorks && (
+                <video ref={setTvVideo} className="tv-reel" width={640} height={360}
+                  aria-hidden="true" src={studioReel} muted loop playsInline
+                  onError={() => {
+                    setShowWorks(false);
+                    setNotice("The TV video could not be played.");
+                  }} />
+              )}
               <SceneBoundary key={session} fail={fallback}>
                 <Scene
+                  tvVideo={tvVideo}
+                  startLocation={startLocation}
+                  courtyardShot={modal === "flight"}
+                  fromWindow={fromWindow}
+                  shotPaused={shotPaused}
+                  onShotEnd={close}
                   firstPerson={firstPerson}
-                  wideAngle={wideAngle}
+                  wideAngle={showWorks ? wideTvView : wideAngle}
                   input={input}
-                  paused={!!modal}
+                  paused={!!modal && modal !== "flight"}
                   guided={mode === "guide"}
                   guidePaused={guidePaused}
                   onStatus={setStatus}
                   onFinish={finishGuide}
-                  onContact={openContact}
+                  onChairView={() => setFirstPerson(true)}
+                  onShowWorks={() => {
+                    setFirstPerson(true);
+                    setShowWorks(true);
+                  }}
+                  onCourtyard={openCourtyard}
                   onFailure={fallback}
                 />
               </SceneBoundary>
@@ -333,9 +402,7 @@ export default function Visit() {
                     <i />
                     {mode === "guide" ? "GUIDED VISIT" : "3D WALKTHROUGH"}
                   </span>
-                  <h2>
-                    Entrance <em>hall.</em>
-                  </h2>
+                  <h2>{startLocation === "window" ? <>Courtyard <em>window.</em></> : startLocation === "lounge" ? <em>Lounge.</em> : startLocation === "workspace" ? <>Shared <em>workspace.</em></> : startLocation === "meeting" ? <>Meeting <em>room.</em></> : <>Entrance <em>hall.</em></>}</h2>
                   <span className="setup-status" role="status">
                     <span className="loader" />
                     Opening the studio…
@@ -357,13 +424,13 @@ export default function Visit() {
                 {status.ready && (
                   <button
                     className="game-btn lens-toggle"
-                    aria-pressed={wideAngle}
+                    aria-pressed={showWorks ? wideTvView : wideAngle}
                     title={
-                      wideAngle
+                      (showWorks ? wideTvView : wideAngle)
                         ? "Switch to the standard lens"
                         : "Show more of the room"
                     }
-                    onClick={() => setWideAngle((wide) => !wide)}
+                    onClick={() => showWorks ? setWideTvView(!wideTvView) : setWideAngle(!wideAngle)}
                   >
                     <Icon name="lens" size={16} /> Wide angle
                   </button>
@@ -377,7 +444,7 @@ export default function Visit() {
                         ? "Switch to third person (V)"
                         : "See through the visitor’s eyes (V)"
                     }
-                    onClick={() => setFirstPerson((value) => !value)}
+                    onClick={togglePerspective}
                   >
                     <Icon name="eye" size={16} />
                     {firstPerson ? "Third person" : "First person"}
@@ -390,17 +457,32 @@ export default function Visit() {
             </div>
             {status.ready && mode === "walk" && (
               <>
-                {status.action && (
-                  <button
-                    className="context primary"
-                    onClick={() => {
-                      input.current.interact++;
-                    }}
-                  >
-                    <kbd>E</kbd>
-                    {status.action}
-                  </button>
-                )}
+                <div className={seatedInMeeting ? "context seated-actions" : undefined}>
+                  {seatedInMeeting && (
+                    <button className="primary" disabled={status.usingRemote} onClick={openContact}>
+                      <Icon name="message" size={16} /> Discuss your project
+                    </button>
+                  )}
+                  {seatedInMeeting && (
+                    <button className="primary" disabled={status.usingRemote} onClick={() => {
+                      if (showWorks) setShowWorks(false);
+                      else { setFirstPerson(true); input.current.showWorks++; }
+                    }}>
+                      <Icon name="film" size={16} /> {showWorks ? "Stop video" : "Show works"}
+                    </button>
+                  )}
+                  {status.action && (
+                    <button
+                      className={seatedInMeeting ? "primary" : "context primary"}
+                      onClick={() => {
+                        input.current.interact++;
+                      }}
+                    >
+                      <kbd>E</kbd>
+                      {status.action}
+                    </button>
+                  )}
+                </div>
                 <div
                   className="joystick"
                   aria-label="Movement joystick"
@@ -454,6 +536,7 @@ export default function Visit() {
           </>
         )}
       </section>
+      {!active && <WorkShowcase />}
       {!active && (
         <section className="directory" aria-label="Studio room previews">
           <div className="dir-title">
@@ -524,6 +607,22 @@ export default function Visit() {
         />
       )}
       {modal === "contact" && <Contact close={close} />}
+      {modal === "courtyard" && <CourtyardFilm close={close} fromWalkthrough={active} />}
+      {modal === "flight" && (
+        <Dialog title="Courtyard cinematic" close={close}>
+          <div className="flight-controls">
+            <button className="game-btn" onClick={() => {
+              setFromWindow(!fromWindow);
+              setShotPaused(false);
+            }}>{fromWindow ? "Fly outside" : "View from window"}</button>
+            <button className="game-btn" onClick={() => setShotPaused(!shotPaused)}>
+              <Icon name={shotPaused ? "play" : "pause"} size={16} />
+              {shotPaused ? "Resume" : "Pause"}
+            </button>
+            <button className="game-btn" onClick={close}>Back to studio</button>
+          </div>
+        </Dialog>
+      )}
       {modal === "photos" && (
         <Dialog title="Studio photo tour" close={close} wide>
           <div className="photo-frame">

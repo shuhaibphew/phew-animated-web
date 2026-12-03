@@ -41,7 +41,7 @@ function surface(kind: "tile" | "mesh") {
 }
 export async function loadFinishes() {
   const loader = new T.TextureLoader();
-  const names = ["oak", "plaster", "terrazzo", "sign", "window-light", "courtyard"] as const;
+  const names = ["oak", "plaster", "terrazzo", "sign", "window-light", "courtyard", "noticeboard", "wall-calendar", "screen"] as const;
   const entries = await Promise.all(
     names.map(async (name) => {
       const map = await loader.loadAsync("/media/materials/" + name + ".webp");
@@ -56,7 +56,7 @@ export async function loadFinishes() {
   );
   return Object.fromEntries(entries) as Record<
     (typeof names)[number],
-    T.Texture
+    T.Texture<HTMLImageElement>
   >;
 }
 export type Finishes = Awaited<ReturnType<typeof loadFinishes>>;
@@ -153,7 +153,7 @@ export function makeMaterials(finishes: Finishes) {
       roughness: 0.5,
       side: T.DoubleSide,
     }),
-    screen: paint("#263436", 0.25),
+    screen: new T.MeshBasicMaterial({ map: finishes.screen, toneMapped: false }),
     glow: new T.MeshBasicMaterial({ color: "#fff1d4" }),
     warm: new T.MeshBasicMaterial({ color: "#ffd8a5" }),
     white: new T.MeshBasicMaterial({ color: "#f3f7f4" }),

@@ -15,7 +15,9 @@ The original office photos and walkthrough supplied the entrance and finishes. T
 
 Select **First person** or press **V** during a visit to see through the visitor’s eyes. Select **Third person** or press **V** again to restore the follow camera. Both views work in guided mode.
 
-Walk with WASD or the arrow keys, drag to look, and press E for the current action. Touch devices have a joystick, swipe camera and contextual button. Guided mode follows the same collision world. **Exit guide** hands over at the current position.
+At the rear workspace windows beside the meeting room, press **E** or tap **Open curtains** to raise the roller blinds. Sunlight follows the rising rail across the furniture and floor. The camera moves through the open pane, glides above the courtyard and tilts toward the canopy. Pause the shot or select **Back to studio** to resume at the window. The guided visit includes this stop. Select **Courtyard cinematic** at the entrance or open `/?courtyard` to start at the window. Reduced-motion preferences show a still with optional film playback.
+
+Walk with WASD or the arrow keys, drag to look, and press E for the current action. Approach the lounge sofa or an accessible desk chair to sit. Open `/?lounge` to begin beside the sofa. Choose **Stand up** to return to the same clear floor space. For doors and blinds, the visitor steps up to the handle or chain and operates it with their right hand. Touch devices have a joystick, swipe camera and contextual button. Guided mode follows the same collision world. **Exit guide** hands over at the current position.
 
 ## Enquiries
 

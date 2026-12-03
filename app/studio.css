@@ -102,7 +102,7 @@ nav,
 .foot-label,
 .eyebrow,
 .stop,
-.scene-tag {
+.courtyard-link {
   display: flex;
   align-items: center;
 }
@@ -197,8 +197,7 @@ nav {
 }
 .eyebrow,
 .mono,
-.foot-label,
-.scene-tag small {
+.foot-label {
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 500;
@@ -270,37 +269,20 @@ h1 em span {
   color: var(--white);
   backdrop-filter: blur(8px);
 }
-.scene-tag {
+.courtyard-link {
   position: absolute;
   bottom: 28px;
   right: 3.4vw;
-  gap: 12px;
-  text-shadow: 0 1px 5px #1118;
+  gap: 9px;
+  padding: 10px 14px;
+  border: 1px solid #ffffff40;
+  border-radius: 5px;
+  background: #14150fc9;
+  color: var(--white);
+  font-size: 0.9rem;
 }
-.scene-tag small {
-  display: block;
-  font-size: 9px;
-  letter-spacing: 0.17em;
-  color: #ddd8ca;
-}
-.scene-tag strong {
-  display: block;
-  font-weight: 500;
-  font-size: 15px;
-}
-.viewfinder {
-  height: 24px;
-  width: 24px;
-  background:
-    linear-gradient(var(--accent), var(--accent)) left top / 7px 1px,
-    linear-gradient(var(--accent), var(--accent)) left top / 1px 7px,
-    linear-gradient(var(--accent), var(--accent)) right top / 7px 1px,
-    linear-gradient(var(--accent), var(--accent)) right top / 1px 7px,
-    linear-gradient(var(--accent), var(--accent)) left bottom / 7px 1px,
-    linear-gradient(var(--accent), var(--accent)) left bottom / 1px 7px,
-    linear-gradient(var(--accent), var(--accent)) right bottom / 7px 1px,
-    linear-gradient(var(--accent), var(--accent)) right bottom / 1px 7px;
-  background-repeat: no-repeat;
+.courtyard-link:hover {
+  background: #24251c;
 }
 .directory {
   display: flex;
@@ -427,6 +409,16 @@ kbd {
 .canvas-wrap {
   touch-action: none;
   cursor: grab;
+  overflow: hidden;
+}
+.tv-reel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  visibility: hidden;
+  object-fit: fill;
+  pointer-events: none;
 }
 .canvas-wrap:active {
   cursor: grabbing;
@@ -526,6 +518,17 @@ kbd {
 }
 .context {
   white-space: nowrap;
+}
+.seated-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+.seated-actions button:disabled {
+  opacity: 0.65;
 }
 .context kbd {
   color: #23231b;
@@ -763,7 +766,7 @@ kbd {
   .secondary {
     padding: 0 15px;
   }
-  .scene-tag {
+  .courtyard-link {
     top: 15px;
     right: 16px;
     bottom: auto;
@@ -771,16 +774,6 @@ kbd {
     border-radius: 4px;
     padding: 6px 9px;
     gap: 6px;
-  }
-  .viewfinder {
-    width: 18px;
-    height: 18px;
-  }
-  .scene-tag small {
-    display: none;
-  }
-  .scene-tag strong {
-    font-size: 12px;
   }
   .directory {
     display: block;
@@ -870,6 +863,15 @@ kbd {
     border-radius: 50%;
     border: 1px solid #fff7;
     background: #13150e66;
+  }
+  .seated-actions {
+    left: 50%;
+    right: auto;
+    bottom: 20px;
+    transform: translateX(-50%);
+  }
+  .seated-actions + .joystick {
+    display: none;
   }
   .joystick span {
     width: 38px;
@@ -1030,6 +1032,111 @@ kbd {
 .dialog:has(.room-preview) {
   width: min(850px, calc(100% - 32px));
   background: #191a16;
+}
+.dialog:has(.courtyard-screen) {
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #140e10;
+  animation: courtyard-reveal 420ms ease-out both;
+}
+.dialog:has(.courtyard-screen.leaving) {
+  animation: courtyard-reveal 360ms ease-in reverse both;
+}
+.dialog:has(.courtyard-screen)::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.in-flight .stage.live {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  height: 100dvh;
+  min-height: 0;
+}
+.in-flight .visit-top, .in-flight .guide-bar, .in-flight .joystick, .in-flight .context {
+  visibility: hidden;
+}
+.dialog:has(.flight-controls) {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(to bottom, #120f0d 0 4%, transparent 4% 94%, #120f0d 94% 100%);
+}
+.dialog:has(.flight-controls)::backdrop { background: transparent; backdrop-filter: none; }
+.dialog:has(.flight-controls) .modal-close { display: none; }
+.flight-controls {
+  position: absolute;
+  bottom: max(2%, env(safe-area-inset-bottom));
+  right: max(3%, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+}
+.flight-controls .game-btn { min-height: 42px; }
+.dialog:has(.courtyard-screen) .modal-close {
+  top: max(20px, env(safe-area-inset-top));
+  right: max(20px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  background: #17130fb8;
+}
+.courtyard-screen, .courtyard-screen video, .courtyard-screen img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.courtyard-screen img { object-fit: cover; }
+.courtyard-caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 80px clamp(22px, 5vw, 80px) max(30px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, #0e0a0fbd);
+}
+.courtyard-caption h2 {
+  margin: 0;
+  font: italic 400 clamp(32px, 5vw, 70px)/1 Georgia, serif;
+  letter-spacing: -.05em;
+}
+.courtyard-caption .game-btn { min-height: 44px; }
+.courtyard-screen progress {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 3px;
+  appearance: none;
+  border: 0;
+  background: #ffffff30;
+}
+.courtyard-screen progress::-webkit-progress-bar { background: #ffffff30; }
+.courtyard-screen progress::-webkit-progress-value { background: #ffae7b; }
+.courtyard-screen progress::-moz-progress-bar { background: #ffae7b; }
+@keyframes courtyard-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog:has(.courtyard-screen), .dialog:has(.courtyard-screen.leaving) { animation: none; }
 }
 .room-preview {
   position: relative;
@@ -1208,4 +1315,42 @@ kbd {
   .travel.dissolve {
     visibility: hidden;
   }
+}
+
+/* Let the visitor scroll directly from the entrance to the full-height project film. */
+.app:not(.playing) { --landing-header: 78px; }
+.app:not(.playing) .stage {
+  flex: none;
+  min-height: calc(100vh - var(--landing-header));
+  min-height: calc(100svh - var(--landing-header));
+  display: flex;
+  align-items: center;
+}
+.work-link { z-index:2;
+  position: absolute;
+  bottom: 28px;
+  left: clamp(32px, 5.5vw, 96px);
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  padding: 5px 0;
+  color: #fff9ee;
+  font-size: 14px;
+  text-decoration: none;
+}
+.work-link::before { content: "↓"; }
+.work-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.work-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+@media (max-width: 1000px) { .app:not(.playing) { --landing-header: 64px; } }
+@media (max-width: 720px) {
+  .app:not(.playing) { --landing-header: 62px; }
+  .app:not(.playing) .stage { align-items: flex-end; }
+  .hero { padding-bottom: 76px; }
+  .work-link { left: 24px; bottom: 19px; }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .app:not(.playing) .hero { padding-block: 16px 45px; }
+  .app:not(.playing) .hero h1 { font-size: clamp(44px, 15vh, 68px); margin-block: 8px; }
+  .app:not(.playing) .actions { margin-top: 10px; }
+  .work-link { bottom: 6px; }
 }

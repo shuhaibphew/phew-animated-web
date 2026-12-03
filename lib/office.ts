@@ -2,16 +2,19 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { makeMaterials, type Finishes } from "./materials";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { courtyardWindow, plan as p, type Obstacle } from "./plan";
+import { courtyardWindow, locationAt, meetingDoor, plan as p, type Obstacle } from "./plan";
+import type { Seat } from "./visitorActions";
+import { addWorkspaceFixtures } from "./sharedWorkspace";
 import { createCurtains } from "./curtains";
 
 export function buildOffice(finishes: Finishes) {
+  const seats: Seat[] = [];
   const group = new T.Group(),
     door = new T.Group(),
     m = makeMaterials(finishes),
     obstacles: Obstacle[] = [];
-  const bits = new Map<T.Material, T.BufferGeometry[]>(),
-    matrix = new T.Matrix4(),
+  let bits = new Map<T.Material, T.BufferGeometry[]>();
+  const matrix = new T.Matrix4(),
     quat = new T.Quaternion();
   const collision = (
     x: number,
@@ -279,8 +282,18 @@ export function buildOffice(finishes: Finishes) {
     m.ceil,
     true,
   );
-  for (const x of [p.left, p.right])
-    box(x, H / 2, p.studioBack / 2, 0.15, H, -p.studioBack, m.plaster, true);
+  box(p.right, H / 2, p.studioBack / 2, 0.15, H, -p.studioBack, m.plaster, true);
+  box(p.left, H / 2, p.passageEnd / 2, 0.15, H, -p.passageEnd, m.plaster, true);
+  // The recessed storage bay leaves walking space behind the desk chairs.
+  const storageWall = p.left - 0.98;
+  const bayDepth = p.passageEnd - p.studioBack;
+  const bayZ = (p.passageEnd + p.studioBack) / 2;
+  const returnX = (p.left + storageWall) / 2, returnWidth = p.left - storageWall;
+  box(storageWall, H / 2, bayZ, 0.15, H, bayDepth, m.plaster, true);
+  box(returnX, -0.09, bayZ, returnWidth, 0.18, bayDepth, m.tile);
+  box(returnX, H + 0.09, bayZ, returnWidth, 0.18, bayDepth, m.ceil, true);
+  for (const z of [p.passageEnd, p.studioBack])
+    box(returnX, H / 2, z, returnWidth, H, 0.15, m.plaster, true);
   const win = courtyardWindow;
   const windowWidth = win.right - win.left, windowX = (win.left + win.right) / 2;
   for (const [left, right] of [[p.left, win.left], [win.right, p.right]])
@@ -375,13 +388,23 @@ export function buildOffice(finishes: Finishes) {
   box(mt.left + roomWidth / 2, H / 2, mt.front, roomWidth, H, 0.12, m.plaster, true);
   partition(mt.left, mt.front, mt.left, mt.entryNear, true);
   partition(mt.left, mt.entryFar, mt.left, mt.back, true);
-  // The black-framed door stands open alongside the fixed panel.
-  const leafX = mt.left - 0.095;
-  partition(leafX, mt.front, leafX, mt.entryNear - 0.08, true);
-  box(leafX, H - 0.048, (mt.entryFar + mt.front) / 2, 0.12, 0.095, mt.front - mt.entryFar, m.dark);
-  box(leafX - 0.085, 1.09, mt.entryNear + 0.025, 0.028, 0.235, 0.03, m.dark);
-  for (const y of [0.985, 1.195])
-    box(leafX - 0.05, y, mt.entryNear + 0.025, 0.09, 0.026, 0.03, m.dark);
+  // The framed glass panel slides along the fixed overhead track.
+  box(meetingDoor.x, H - 0.048, (mt.entryFar + mt.front) / 2, 0.12, 0.095, mt.front - mt.entryFar, m.dark);
+  const meetingLeaf = new T.Group();
+  meetingLeaf.position.set(meetingDoor.x, 0, meetingDoor.closedZ);
+  const leafWidth = meetingDoor.width;
+  doorBox(0, H / 2, 0, 0.034, H - 0.12, leafWidth, m.glass, meetingLeaf);
+  for (const y of [0.055, 0.64, 1.27, 1.9, 2.50, H - 0.095])
+    doorBox(0, y, 0, 0.056, 0.035, leafWidth, m.dark, meetingLeaf);
+  for (const z of [-leafWidth / 2 + 0.025, 0, leafWidth / 2 - 0.025])
+    doorBox(0, (H - 0.08) / 2, z, 0.055, H - 0.08, 0.05, m.dark, meetingLeaf);
+  const handleZ = -leafWidth / 2 + meetingDoor.handleInset;
+  for (const side of [-1, 1]) {
+    doorBox(side * 0.077, 1.09, handleZ, 0.029, 0.26, 0.03, m.dark, meetingLeaf);
+    for (const y of [0.975, 1.205])
+      doorBox(side * 0.046, y, handleZ, 0.065, 0.024, 0.025, m.dark, meetingLeaf);
+  }
+  group.add(meetingLeaf);
   // Pink zebra blinds and black window frames along the far elevation.
   const paneWidth = windowWidth / win.panes;
   for (let i = 0; i < 7; i++) {
@@ -414,6 +437,12 @@ export function buildOffice(finishes: Finishes) {
     piece(new T.PlaneGeometry(w, d), shade, x, 0.018, z, 0, -Math.PI / 2);
   }
   function chair(x: number, z: number, a: number, headrest = false, sledBase = false) {
+    const area = locationAt(x, z);
+    const swivel = area === "Meeting room" ? new T.Group() : undefined;
+    seats.push({ x, z, yaw: -a, height: 0.528, area, sofa: false, swivel });
+    const roomGeometry = bits;
+    if (swivel) bits = new Map();
+
     const local = (lx: number, lz: number) => [
       x + Math.cos(a) * lx + Math.sin(a) * lz,
       z - Math.sin(a) * lx + Math.cos(a) * lz,
@@ -477,6 +506,20 @@ export function buildOffice(finishes: Finishes) {
       b(sx, 0.62, 0.02, 0.035, 0.21, 0.035, m.metal);
       b(sx, 0.705, 0, 0.064, 0.04, 0.28, m.dark);
     }
+    if (swivel) {
+      // Only the upholstery, back and armrests turn on the chair's central post.
+      swivel.position.set(x, 0, z);
+      swivel.rotation.y = a;
+      for (const [material, parts] of bits) {
+        const geometry = mergeGeometries(parts)!.translate(-x, 0, -z).rotateY(-a);
+        const mesh = new T.Mesh(geometry, material);
+        mesh.castShadow = mesh.receiveShadow = true;
+        swivel.add(mesh);
+        parts.forEach(part => part.dispose());
+      }
+      group.add(swivel);
+      bits = roomGeometry;
+    }
     if (sledBase) {
       for (const side of [-0.22, 0.22]) {
         b(side, 0.24, -0.19, 0.028, 0.44, 0.034, m.metal);
@@ -510,6 +553,14 @@ export function buildOffice(finishes: Finishes) {
     }
     collision(x, 0.51, z, 0.53, 1.02, 0.54, a);
     shadow(x, z, 1.02, 0.93);
+  }
+  function display(x: number, y: number, z: number, width: number, height: number, yaw: number, tilt = 0) {
+    const pane = new T.PlaneGeometry(width, height);
+    // Keep the wordmark proportional on panels with different aspect ratios.
+    const uv = pane.getAttribute("uv");
+    const verticalScale = (height / width) * (16 / 9);
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 0.5 + (uv.getY(i) - 0.5) * verticalScale);
+    piece(pane, m.screen, x, y, z, yaw, tilt);
   }
   function bench(
     x: number,
@@ -563,19 +614,23 @@ export function buildOffice(finishes: Finishes) {
         const xx = x + side * width * 0.25;
         if ((i + (side + 1) / 2) % 3 === 1) {
           box(xx, 0.797, zz, 0.24, 0.022, 0.36, m.metal);
+          const lidX = xx - side * 0.125;
+          const tilt = 0.15;
           piece(
             new T.BoxGeometry(0.018, 0.25, 0.36),
-            m.screen,
-            xx - side * 0.125,
+            m.dark,
+            lidX,
             0.918,
             zz,
             0,
             0,
-            side * 0.15,
+            side * tilt,
           );
+          display(lidX + side * 0.01 * Math.cos(tilt), 0.918 + 0.01 * Math.sin(tilt), zz,
+            0.34, 0.222, side * Math.PI / 2, -tilt);
         } else if (!front || i % 2 === 0) {
           box(xx, 1.05, zz, 0.035, 0.33, 0.56, m.dark);
-          box(xx + side * 0.02, 1.05, zz, 0.008, 0.29, 0.52, m.screen);
+          display(xx + side * 0.019, 1.05, zz, 0.52, 0.29, side * Math.PI / 2);
           box(xx, 0.837, zz, 0.035, 0.13, 0.06, m.metal);
           box(xx, 0.784, zz, 0.16, 0.016, 0.21, m.metal);
           box(xx + side * 0.195, 0.791, zz, 0.13, 0.018, 0.35, m.dark);
@@ -601,6 +656,7 @@ export function buildOffice(finishes: Finishes) {
       }
     }
   }
+  addWorkspaceFixtures(storageWall, finishes, m, box, piece, rod);
   const fb = p.frontBench,
     rear = p.rearBenches;
   bench(fb.x, fb.z, fb.width, fb.length, 5, true);
@@ -710,7 +766,10 @@ export function buildOffice(finishes: Finishes) {
   }
   box(tvX + 1.08, 0.34, mt.front - 0.28, 0.39, 0.65, 0.42, tabletop, true);
   box(tvX, 1.14, mt.front - 0.26, 1.46, 0.825, 0.045, m.dark);
-  box(tvX, 1.14, mt.front - 0.287, 1.42, 0.785, 0.012, m.screen);
+  const tvScreen = new T.Mesh(new T.PlaneGeometry(1.42, 0.785), m.screen.clone());
+  tvScreen.position.set(tvX, 1.14, mt.front - 0.285);
+  tvScreen.rotation.y = Math.PI;
+  group.add(tvScreen);
   for (const side of [-1, 1])
     box(tvX + side * 0.52, 0.709, mt.front - 0.26, 0.06, 0.067, 0.22, m.dark);
   box(tvX + 0.68, H - 0.24, mt.front - 0.33, 0.39, 0.19, 0.29, m.desk);
@@ -734,14 +793,15 @@ export function buildOffice(finishes: Finishes) {
     }
   }
   // Looking in from the aisle, the sofa follows the right-hand wall.
-  const sofaX = 2.98,
-    sofaZ = -0.65;
+  const { sofaX, sofaZ } = p.lounge;
+  for (const offset of [-0.72, 0, 0.72])
+    seats.push({ x: sofaX + offset, z: sofaZ - 0.22, yaw: 0, height: 0.49, area: "Lounge", sofa: true });
   box(sofaX, 0.028, -1.67, 2.88, 0.018, 1.65, m.sand);
-  box(sofaX, 0.34, sofaZ, 2.86, 0.43, 0.87, m.sofa, true);
-  box(sofaX, 0.63, -0.255, 2.88, 0.72, 0.235, m.sofa, true);
+  box(sofaX, 0.245, sofaZ, 2.86, 0.38, 0.87, m.sofa, true);
+  box(sofaX, 0.55, -0.255, 2.88, 0.71, 0.235, m.sofa, true);
   for (const side of [-1, 1])
-    box(sofaX + side * 1.38, 0.54, sofaZ, 0.19, 0.45, 0.93, m.sofa, true);
-  box(sofaX, 0.565, sofaZ - 0.06, 2.63, 0.13, 0.71, m.sofa);
+    box(sofaX + side * 1.38, 0.46, sofaZ, 0.19, 0.43, 0.93, m.sofa, true);
+  box(sofaX, 0.438, sofaZ - 0.06, 2.63, 0.104, 0.71, m.sofa);
   const weave = document.createElement("canvas");
   weave.width = weave.height = 64;
   const wg = weave.getContext("2d")!;
@@ -768,7 +828,7 @@ export function buildOffice(finishes: Finishes) {
       new RoundedBoxGeometry(0.48, 0.47, 0.14, 3, 0.075),
       cushion,
       sofaX + side * 0.85,
-      0.829,
+      0.695,
       -0.49,
       side * 0.1,
       0.18,
@@ -961,6 +1021,16 @@ export function buildOffice(finishes: Finishes) {
     group.add(pivot);
     return pivot;
   }
+  const remote = new T.Group();
+  doorBox(0, 0, 0, 0.054, 0.019, 0.151, m.dark, remote);
+  const powerButton = new T.Mesh(new T.CylinderGeometry(0.009, 0.009, 0.006, 12),
+    new T.MeshStandardMaterial({ color: 0xf1513c }));
+  powerButton.position.set(0, 0.012, -0.043);
+  remote.add(powerButton);
+  for (const z of [-0.012, 0.018, 0.048])
+    doorBox(0, 0.011, z, 0.032, 0.005, 0.011, m.metal, remote);
+  remote.position.set(tableX - tableWidth / 2 + 0.12, 0.781, tableZ + 1.25);
+  group.add(remote);
   const aisleLeaf = officeLeaf(aisle, aisleDoorZ);
   officeLeaf(loungeDoorX, lounge.back);
   collision(loungeDoorX, doorHeight / 2, lounge.back - doorWidth / 2, 0.035, doorHeight, doorWidth);
@@ -968,8 +1038,13 @@ export function buildOffice(finishes: Finishes) {
     group,
     door,
     aisleLeaf,
+    meetingLeaf,
+    tvScreen,
+    remote,
+    powerButton,
     curtains,
     obstacles,
+    seats,
     dispose() {
       const mats = new Set<T.Material>(),
         textures = new Set<T.Texture>();

@@ -1,21 +1,14 @@
 import * as T from "three";
+import { createCourtyardExterior } from "./courtyardExterior";
 import { courtyardWindow as win } from "./plan";
 
-export function createCurtains(courtyard: T.Texture) {
+export function createCurtains(courtyard: T.Texture<HTMLImageElement>) {
   const group = new T.Group();
   const width = win.right - win.left, height = win.head - win.sill;
   const pane = width / win.panes;
   const centre = (win.right + win.left) / 2;
-  // Recess one photograph behind all three panes so the framing shifts as you walk.
-  const viewWidth = width + 1.15, viewHeight = height + 0.48;
-  const imageAspect = courtyard.image.width / courtyard.image.height;
-  const viewAspect = viewWidth / viewHeight;
-  courtyard.repeat.set(Math.min(1, viewAspect / imageAspect), Math.min(1, imageAspect / viewAspect));
-  courtyard.offset.set((1 - courtyard.repeat.x) / 2, (1 - courtyard.repeat.y) / 2);
-  const view = new T.Mesh(new T.PlaneGeometry(viewWidth, viewHeight),
-    new T.MeshBasicMaterial({ map: courtyard, toneMapped: false, fog: false }));
-  view.position.set(centre, (win.head + win.sill) / 2, win.z - 0.26);
-  group.add(view);
+  const exterior = createCourtyardExterior(courtyard);
+  group.add(exterior.group);
 
   const weave = document.createElement("canvas");
   weave.width = 64;
@@ -56,11 +49,21 @@ export function createCurtains(courtyard: T.Texture) {
   cord.add(new T.LineCurve3(cordPoint(-bend, win.head), cordPoint(-bend, lower)));
   cord.add(new T.QuadraticBezierCurve3(cordPoint(-bend, lower), cordPoint(0, lower - bend * 2), cordPoint(bend, lower)));
   cord.add(new T.LineCurve3(cordPoint(bend, lower), cordPoint(bend, win.head)));
-  group.add(new T.Mesh(new T.TubeGeometry(cord, 100, 0.004, 5, false), metal));
+  const chainGeometry = new T.TubeGeometry(cord, 100, 0.004, 5, false);
+  chainGeometry.translate(-cordX, -win.head, -cordZ);
+  const chain = new T.Mesh(chainGeometry, metal);
+  chain.position.set(cordX, win.head, cordZ);
+  group.add(chain);
+  function setPull(stroke: number) {
+    const tension = T.MathUtils.smootherstep(stroke, 0.18, 0.34) *
+      (1 - T.MathUtils.smootherstep(stroke, 0.75, 1));
+    chain.rotation.set(-0.026 * tension, 0, -0.022 * tension);
+  }
 
   // Repeating UVs keep the stripes the same size as fabric winds onto the roller.
   function setOpening(amount: number) {
     const drop = T.MathUtils.lerp(height, 0.055, amount);
+    exterior.setExposure(1.12 + 0.55 * Math.sin(Math.PI * amount));
     textile.repeat.set(7, drop / 0.18);
     for (const { cloth, hem } of panels) {
       cloth.scale.y = drop;
@@ -68,5 +71,5 @@ export function createCurtains(courtyard: T.Texture) {
     }
   }
   setOpening(0);
-  return { group, setOpening };
+  return { group, setOpening, setPull };
 }

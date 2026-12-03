@@ -6,7 +6,7 @@ export const plan = {
   passageEnd: -6.45,
   aisleHalfWidth: 0.95,
   frontBench: { x: -3.25, z: -3.16, length: 5.02, width: 1.48 },
-  lounge: { left: 0.95, back: -2.85 },
+  lounge: { left: 0.95, back: -2.85, sofaX: 2.98, sofaZ: -0.65 },
   offices: {
     dividerX: 3.19,
     aisleDoorZ: -3.29,
@@ -31,6 +31,14 @@ export const plan = {
   },
   spawn: { x: 1.65, z: 2.22, yaw: -0.64 },
 };
+const meeting = plan.meeting;
+export const meetingDoor = {
+  x: meeting.left - 0.095,
+  width: meeting.entryNear - meeting.entryFar,
+  closedZ: (meeting.entryNear + meeting.entryFar) / 2,
+  travel: meeting.front - meeting.entryNear - 0.045,
+  handleInset: 0.115,
+};
 // The three rear panes beside the meeting-room partition share a roller control.
 export const courtyardWindow = {
   left: (plan.left + plan.meeting.left) / 2,
@@ -46,7 +54,7 @@ export const route = [
   { x: 0.14, z: -7.05, look: -0.4, area: "Shared workspace" },
   { x: 1.1, z: -8.29, look: 0, area: "Shared workspace" },
   { x: 1.1, z: -11.48, look: -0.23, area: "Shared workspace", openCurtains: true },
-  { x: 1.1, z: -8.29, look: 1.48, area: "Shared workspace" },
+  { x: 1.1, z: -8.29, look: 1.48, area: "Shared workspace", openMeetingDoor: true },
   { x: 3.35, z: -8.29, look: 0.82, area: "Meeting room" },
   { x: plan.meeting.tableX, z: -8.49, look: 0, area: "Meeting room" },
 ] as const;
