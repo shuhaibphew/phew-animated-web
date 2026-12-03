@@ -18,14 +18,16 @@ function surface(kind: "tile" | "mesh") {
     g.fillRect(0, 0, 2, 512);
     g.fillRect(0, 0, 512, 2);
   } else {
-    g.fillStyle = "#535555";
+    g.fillStyle = "#7d8181";
     g.fillRect(0, 0, 32, 32);
-    g.strokeStyle = "#96978e";
+    g.strokeStyle = "#555b5d";
     g.lineWidth = 1;
     for (let i = 0; i < 32; i += 4) {
       g.beginPath();
-      g.moveTo(i, 0);
-      g.lineTo(i, 32);
+      if (i % 16 === 0) {
+        g.moveTo(i, 0);
+        g.lineTo(i, 32);
+      }
       g.moveTo(0, i);
       g.lineTo(32, i);
       g.stroke();
@@ -39,13 +41,13 @@ function surface(kind: "tile" | "mesh") {
 }
 export async function loadFinishes() {
   const loader = new T.TextureLoader();
-  const names = ["oak", "plaster", "terrazzo", "sign", "window-light"] as const;
+  const names = ["oak", "plaster", "terrazzo", "sign", "window-light", "courtyard", "noticeboard", "wall-calendar", "screen"] as const;
   const entries = await Promise.all(
     names.map(async (name) => {
       const map = await loader.loadAsync("/media/materials/" + name + ".webp");
       map.colorSpace =
         name === "window-light" ? T.NoColorSpace : T.SRGBColorSpace;
-      if (name !== "sign" && name !== "window-light")
+      if (name === "oak" || name === "plaster" || name === "terrazzo")
         map.wrapS = map.wrapT = T.RepeatWrapping;
       if (name === "window-light") map.wrapS = T.RepeatWrapping;
       map.anisotropy = 4;
@@ -54,7 +56,7 @@ export async function loadFinishes() {
   );
   return Object.fromEntries(entries) as Record<
     (typeof names)[number],
-    T.Texture
+    T.Texture<HTMLImageElement>
   >;
 }
 export type Finishes = Awaited<ReturnType<typeof loadFinishes>>;
@@ -95,6 +97,7 @@ export function makeMaterials(finishes: Finishes) {
       color: "#fff4df",
       roughness: 0.84,
     }),
+    plaster: paint("#f3f4f2", 0.9),
     ceil: paint("#d8c9b7"),
     wood: new T.MeshStandardMaterial({
       map: woodTex,
@@ -115,8 +118,23 @@ export function makeMaterials(finishes: Finishes) {
     }),
     edge: paint("#75a69b", 0.24),
     glass,
+    smoked: new T.MeshPhysicalMaterial({
+      color: "#444e49",
+      roughness: 0.16,
+      transparent: true,
+      opacity: 0.66,
+      metalness: 0.25,
+      depthWrite: false,
+    }),
+    brass: new T.MeshStandardMaterial({
+      color: "#b88b50",
+      roughness: 0.33,
+      metalness: 0.72,
+    }),
+    teal: paint("#159ca9", 0.35),
+    sofa: paint("#d6cbb9", 0.96),
     desk: paint("#f3f1e7", 0.52),
-    seat: paint("#515855"),
+    seat: paint("#777d7e"),
     mesh: new T.MeshStandardMaterial({
       map: meshTex,
       side: T.DoubleSide,
@@ -135,7 +153,7 @@ export function makeMaterials(finishes: Finishes) {
       roughness: 0.5,
       side: T.DoubleSide,
     }),
-    screen: paint("#263436", 0.25),
+    screen: new T.MeshBasicMaterial({ map: finishes.screen, toneMapped: false }),
     glow: new T.MeshBasicMaterial({ color: "#fff1d4" }),
     warm: new T.MeshBasicMaterial({ color: "#ffd8a5" }),
     white: new T.MeshBasicMaterial({ color: "#f3f7f4" }),

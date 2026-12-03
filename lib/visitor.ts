@@ -9,6 +9,15 @@ type Ring = [
   depthOffset?: number,
 ];
 type Color = string;
+export type VisitorPose = {
+  seated: number;
+  seatHeight?: number;
+  hideHead?: boolean;
+  remote?: { position: THREE.Vector3; yaw: number; reach: number; grip: number; press: number };
+  doorReach: number;
+  /** Progress through a single reach, downward pull and release. */
+  curtainPull: number;
+};
 
 const C = {
   skin: "#a46d50",
@@ -282,7 +291,13 @@ export function createVisitor() {
   );
   for (const side of [-1, 1]) {
     oval(head, C.skin, [side * 0.088, 0.061, 0.002], [0.015, 0.029, 0.018]);
-    oval(head, C.hair, [side * 0.037, 0.087, -0.086], [0.013, 0.005, 0.004]);
+    oval(head, "#875444", [side * 0.099, 0.061, 0.001], [0.005, 0.016, 0.01]);
+    const eyeX = side * 0.037;
+    oval(head, "#d4c1ac", [eyeX, 0.087, -0.086], [0.013, 0.0052, 0.005]);
+    oval(head, "#402e25", [eyeX, 0.087, -0.090], [0.0054, 0.005, 0.0028]);
+    oval(head, "#e8d8c2", [eyeX - 0.0015, 0.089, -0.092], [0.0015, 0.0015, 0.001]);
+    seam(head, "#6b4334", [[eyeX - 0.012, 0.088, -0.087],
+      [eyeX, 0.092, -0.09], [eyeX + 0.012, 0.088, -0.085]], 0.0015);
     seam(
       head,
       C.hair,
@@ -391,15 +406,24 @@ export function createVisitor() {
       ]),
       C.skin,
     );
-    oval(elbow, C.skin, [0, -0.255, -0.003], [0.031, 0.053, 0.034]);
+    const wrist = joint(elbow, [0, -0.226, 0]);
+    oval(wrist, C.skin, [0, -0.026, 0], [0.023, 0.041, 0.037]);
+    const thumb = joint(wrist, [-side * 0.012, -0.026, -0.031]);
+    thumb.name = "thumb";
     oval(
-      elbow,
+      thumb,
       C.skin,
-      [-side * 0.018, -0.248, -0.027],
-      [0.016, 0.035, 0.015],
+      [0, 0, 0],
+      [0.013, 0.03, 0.012],
       [0.23, 0, side * 0.14],
     );
-    return { shoulder, elbow, side };
+    const fingers = joint(wrist, [0, -0.05, 0]);
+    fingers.name = "fingers";
+    for (const [i, length] of [0.043, 0.048, 0.045, 0.036].entries()) {
+      oval(fingers, C.skin, [0, -length * 0.4, (i - 1.5) * 0.015],
+        [0.0105, length * 0.60, 0.0085], [0, 0, -side * 0.15]);
+    }
+    return { shoulder, elbow, wrist, thumb, fingers, side };
   });
 
   // One continuous strap disappears around the sides of the jacket into the bag.
@@ -523,31 +547,45 @@ export function createVisitor() {
   }
   sphere.dispose();
 
+  const palmTarget = new THREE.Vector3();
   let phase = 0,
     lastTime = 0,
     blend = 0;
-  function animate(time: number, speed: number) {
+  function animate(time: number, speed: number, pose?: VisitorPose) {
     const dt = THREE.MathUtils.clamp(time - lastTime, 0, 0.1);
     lastTime = time;
     const target = THREE.MathUtils.clamp(speed, 0, 1);
     blend = THREE.MathUtils.damp(blend, target, 13, dt);
     if (blend > 0.005) phase += dt * (4.7 + 2.1 * blend);
+    const { clamp, lerp, smootherstep } = THREE.MathUtils;
+    const seated = clamp(pose?.seated ?? 0, 0, 1);
+    const seatHeight = pose?.seatHeight ?? 0.63;
+    const door = clamp(pose?.doorReach ?? 0, 0, 1) * (1 - seated);
+    const stroke = clamp(pose?.curtainPull ?? 0, 0, 1);
+    const pull = smootherstep(stroke, 0, 0.3) * (1 - smootherstep(stroke, 0.77, 1)) * (1 - seated);
+    const lowering = smootherstep(stroke, 0.30, 0.77);
+    const walk = blend * (1 - seated) * (1 - Math.max(door, pull));
     const breathing = Math.sin(time * 1.8);
-    hips.position.y = 0.85 + blend * 0.013 * Math.cos(phase * 2);
-    hips.position.x = 0.012 * Math.sin(phase) * blend;
-    hips.rotation.y = 0.061 * Math.sin(phase) * blend;
+    const weightTransfer = 4 * seated * (1 - seated);
+    hips.position.y = lerp(0.85, seatHeight + 0.067, seated) + walk * 0.013 * Math.cos(phase * 2);
+    hips.position.x = 0.012 * Math.sin(phase) * walk + 0.012 * pull;
+    hips.rotation.y = 0.061 * Math.sin(phase) * walk;
     torso.position.y = 0.115 + breathing * 0.003;
-    torso.rotation.y = -hips.rotation.y * 1.75;
-    torso.rotation.x = -0.027 * blend;
+    torso.rotation.y = -hips.rotation.y * 1.75 + 0.17 * door + 0.09 * pull;
+    torso.rotation.x = -0.027 * walk - 0.25 * weightTransfer - 0.065 * seated
+      - 0.10 * door - (0.045 + 0.035 * lowering) * pull;
     head.rotation.y =
-      0.022 * Math.sin(time * 0.7) * (1 - blend) - torso.rotation.y * 0.36;
-    head.rotation.x = 0.01 * breathing;
-    bag.rotation.x = 0.043 * Math.cos(phase) * blend;
+      0.022 * Math.sin(time * 0.7) * (1 - walk) - torso.rotation.y * 0.36 - 0.15 * pull;
+    head.rotation.x = 0.01 * breathing + 0.11 * weightTransfer - 0.07 * door
+      + lerp(0.29, -0.095, lowering) * pull;
+    bag.rotation.x = 0.043 * Math.cos(phase) * walk + 0.11 * weightTransfer;
     for (const { thigh, knee, ankle, side } of legs) {
       const step = phase + (side === 1 ? Math.PI : 0);
-      const z = -Math.cos(step) * 0.205 * blend;
-      const lift = Math.max(0, -Math.sin(step)) * 0.083 * blend;
-      const roll = 0.084 * Math.cos(step) * blend;
+      // The controller places the root over the front of the cushion. Move
+      // the ankle targets forward as the hips move back and solve down to the floor.
+      const z = -Math.cos(step) * 0.205 * walk - (0.36 + side * 0.022) * seated;
+      const lift = Math.max(0, -Math.sin(step)) * 0.083 * walk;
+      const roll = 0.084 * Math.cos(step) * walk;
       const support =
         0.08 * Math.cos(roll) +
         Math.max(0.08 * Math.sin(roll), -0.16 * Math.sin(roll));
@@ -576,12 +614,60 @@ export function createVisitor() {
       knee.rotation.x = -bend;
       ankle.rotation.x = -thigh.rotation.x - knee.rotation.x + roll;
     }
-    for (const { shoulder, elbow, side } of arms) {
+    for (const { shoulder, elbow, wrist, thumb, fingers, side } of arms) {
       const step = phase + (side === 1 ? Math.PI : 0);
-      shoulder.rotation.x = -0.31 * Math.cos(step) * blend + 0.02;
-      shoulder.rotation.z = side * (0.106 + 0.013 * breathing);
-      elbow.rotation.x = 0.095 + (0.16 - 0.1 * Math.cos(step)) * blend;
+      const reachingHand = side === 1;
+      const push = reachingHand ? door : 0;
+      const grasp = reachingHand ? pull : 0;
+      shoulder.rotation.x = lerp(0.02 - 0.31 * Math.cos(step) * walk, 0.09, seated)
+        + 1.0 * push - 0.15 * (reachingHand ? 0 : door + pull);
+      shoulder.rotation.z = side * (0.106 + 0.013 * breathing - 0.17 * seated - 0.05 * push);
+      elbow.rotation.x = lerp(0.095 + (0.16 - 0.1 * Math.cos(step)) * walk, 0.54, seated)
+        + 0.26 * push + 0.37 * Math.sin(Math.PI * push);
+      if (grasp > 0) {
+        // Keep the palm on a nearly vertical line while the elbow folds. These
+        // lengths measure from shoulder to elbow and from elbow to the grip.
+        const upperArm = 0.214, forearm = 0.266;
+        const down = lerp(-0.335, 0.027, lowering), forward = 0.285;
+        const distance = Math.hypot(down, forward);
+        const upper = Math.atan2(forward, down) - Math.acos(clamp(
+          (upperArm ** 2 + distance ** 2 - forearm ** 2) / (2 * upperArm * distance), -1, 1));
+        const bend = Math.acos(clamp(
+          (distance ** 2 - upperArm ** 2 - forearm ** 2) / (2 * upperArm * forearm), -1, 1));
+        shoulder.rotation.x = lerp(shoulder.rotation.x, upper, grasp);
+        shoulder.rotation.z = lerp(shoulder.rotation.z, side * 0.06, grasp);
+        elbow.rotation.x = lerp(elbow.rotation.x, bend, grasp);
+      }
+      thumb.rotation.x = 0;
+      thumb.position.y = -0.026;
+      wrist.rotation.y = -side * (0.25 * seated + 0.94 * push + 0.48 * grasp);
+      wrist.rotation.x = -0.36 * push - 0.20 * grasp;
+      fingers.rotation.z = -side * (0.19 + 0.13 * seated + 0.36 * push + 1.05 * grasp);
     }
+    head.visible = !pose?.hideHead;
+    if (pose?.remote) reachForRemote(pose.remote);
+  }
+  function reachForRemote({ position, yaw, reach, grip, press }: NonNullable<VisitorPose["remote"]>) {
+    const { shoulder, elbow, wrist, fingers, thumb } = arms[1];
+    // Solve in torso space to keep the shoulder attached throughout the chair swivel.
+    palmTarget.copy(position);
+    palmTarget.x += 0.024 * Math.cos(yaw);
+    palmTarget.z += 0.024 * Math.sin(yaw);
+    palmTarget.y -= 0.014;
+    torso.worldToLocal(palmTarget).sub(shoulder.position);
+    const forward = Math.hypot(palmTarget.x, palmTarget.z);
+    const upper = -elbow.position.y, lower = -wrist.position.y + 0.041;
+    const distance = THREE.MathUtils.clamp(palmTarget.length(), Math.abs(upper - lower) + 0.001, upper + lower - 0.001);
+    const shoulderBend = Math.acos((upper * upper + distance * distance - lower * lower) / (2 * upper * distance));
+    const elbowBend = Math.acos((distance * distance - upper * upper - lower * lower) / (2 * upper * lower));
+    shoulder.rotation.set(
+      THREE.MathUtils.lerp(shoulder.rotation.x, Math.atan2(forward, -palmTarget.y) - shoulderBend, reach),
+      Math.atan2(-palmTarget.x, -palmTarget.z) * reach, shoulder.rotation.z * (1 - reach), "YXZ");
+    elbow.rotation.x = THREE.MathUtils.lerp(elbow.rotation.x, elbowBend, reach);
+    wrist.rotation.y *= 1 - reach;
+    fingers.rotation.z = -0.2 - 1.05 * grip;
+    thumb.rotation.x = -0.48 * grip + 0.5 * press;
+    thumb.position.y = -0.026 - 0.006 * press;
   }
   animate(0, 0);
   return { model, animate };

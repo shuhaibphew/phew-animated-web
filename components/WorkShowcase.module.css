@@ -1,0 +1,77 @@
+.work {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  color-scheme: light;
+  color: #372321;
+  background: #e9a9aa;
+  --gutter: clamp(20px, 5vw, 84px);
+}
+.canvas, .poster { position: absolute; inset: 0; width: 100%; height: 100%; }
+.canvas { pointer-events: none; transition: opacity .36s ease; }
+.poster { background: #ecc1b9; }
+.poster img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.masthead {
+  position: absolute;
+  inset: clamp(19px, 4vh, 42px) var(--gutter) auto;
+  padding-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid #40272266;
+  font-size: clamp(18px, 1.55vw, 28px);
+  font-weight: 500;
+  letter-spacing: -.045em;
+  pointer-events: none;
+}
+.masthead span:last-child { font: 500 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .10em; }
+.titles { position: absolute; top: 25%; left: var(--gutter); pointer-events: none; }
+.titles h2 { margin: 0; font: 500 clamp(78px, 10.8vw, 188px)/.87 "Inter Tight", sans-serif; letter-spacing: -.065em; }
+.titles h2 span { display: block; margin: .16em 0 0 .025em; font: italic 400 .52em/1.02 Baskerville, "Iowan Old Style", Georgia, serif; letter-spacing: -.055em; }
+.controls {
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: var(--gutter); right: var(--gutter);
+  color: #fffaf1;
+  background: #251d1bf2;
+  border-radius: 10px;
+  padding: 6px 18px 10px;
+  box-shadow: 0 6px 26px #291c171f;
+}
+.transport { display: flex; gap: 14px; align-items: center; min-height: 46px; }
+.play { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; color: #fffaf1; }
+.play:hover { background: #ffffff18; }
+.pauseIcon { width: 10px; height: 13px; border-inline: 3px solid currentColor; }
+.playIcon { margin-left: 2px; border-block: 7px solid transparent; border-left: 11px solid currentColor; }
+.shotName { min-width: 9ch; font-size: 14px; font-weight: 500; }
+.scrub { min-width: 0; flex: 1; height: 28px; margin: 0; accent-color: #f9cbac; cursor: pointer; }
+.timer { font: 12px/1 var(--mono); color: #f5e4d8; white-space: nowrap; }
+.chapters { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-top: 1px solid #ffffff31; }
+.chapter { display: flex; align-items: center; gap: 10px; border-top: 2px solid transparent; margin-top: -1px; min-height: 48px; padding: 8px 8px 0; text-align: left; color: #cfbeb3; font-size: 14px; }
+.chapter[aria-pressed="true"] { border-top-color: #f9cbac; color: white; }
+.chapter img { width: 35px; height: 28px; object-fit: cover; border-radius: 2px; }
+.work button:focus-visible, .work input:focus-visible { outline: 2px solid #ffcfad; outline-offset: 1px; }
+@media (max-aspect-ratio: 1/1) {
+  .titles { top: clamp(75px, 12svh, 130px); }
+  .titles h2 { font-size: clamp(62px, 13vw, 110px); }
+  .titles h2 span { display: inline-block; margin-left: .25em; }
+}
+@media (max-width: 650px) {
+  .masthead span:last-child { font-size: 10px; }
+  .controls { padding: 2px 10px 7px; left: 12px; right: 12px; }
+  .transport { gap: 7px; }
+  .shotName { display: none; }
+  .chapter { flex-direction: column; justify-content: center; padding: 7px 1px 0; gap: 4px; font-size: 12px; }
+  .chapter img { width: 31px; height: 22px; }
+  .timer { font-size: 11px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .titles h2 { font-size: clamp(50px, 8vw, 76px); }
+  .controls { padding-block: 0; bottom: 6px; }
+  .chapter { min-height: 32px; padding: 3px; }
+  .chapter img { height: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .canvas { transition: none; } }

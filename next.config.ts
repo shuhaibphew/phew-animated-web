@@ -5,5 +5,10 @@ const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
   outputFileTracingRoot: process.cwd(),
+  webpack(config) {
+    // Avoid writing large compiler caches alongside the office build.
+    config.cache = { type: "memory" };
+    return config;
+  },
 };
 export default config;

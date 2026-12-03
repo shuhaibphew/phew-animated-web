@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 const paths = {
+  lens: <path d="M8 7H3v10h5m8-10h5v10h-5M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3" />,
   eye: (
     <>
       <path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7S2 12 2 12Z" />
