@@ -1,0 +1,224 @@
+.set {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  perspective: 1000px;
+  container-type: inline-size;
+}
+.props { position: absolute; inset: 0; pointer-events: none; }
+.props img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.object { position: absolute; transform-style: preserve-3d; }
+.surface { position: relative; display: flex; aspect-ratio: 16/9; transform-style: preserve-3d; }
+.panel { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--paper); }
+.panel img {
+  position: absolute;
+  top: 0;
+  left: calc(-100% * var(--panel));
+  width: calc(100% * var(--panels));
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+}
+.preload { display: none; }
+
+/* The campaign becomes the printed front of a carton with a wide lifting lid. */
+.set[data-project="mexican-choice"] {
+  background: radial-gradient(ellipse at 65% 10%, #ffdc55, #ffb51d 74%, #ed8d1c);
+}
+.checks {
+  position: absolute; inset: 68% -20% -44%;
+  transform: perspective(320px) rotateX(48deg) rotateZ(-9deg);
+  background: conic-gradient(#e23c24 25%, #ffce4c 0 50%, #e23c24 0 75%, #ffce4c 0) 0 0 / 9cqw 9cqw;
+}
+.cartonEnd {
+  position: absolute; width: 24%; aspect-ratio: 4/5; right: -4%; top: 6%;
+  transform: rotate(15deg); box-shadow: 1.3cqw 1.8cqw 2cqw #632c2252;
+}
+.set[data-project="mexican-choice"] .object {
+  left: 10%; top: 33%; width: 71%;
+  transform: rotateZ(-7deg) rotateY(-12deg);
+  box-shadow: 2.8cqw 4.4cqw 3cqw #74321066;
+}
+.set[data-project="mexican-choice"] .object::before {
+  content: ""; position: absolute; inset: auto 0 100%; height: 24%;
+  transform-origin: bottom; transform: skewX(-42deg);
+  background: repeating-linear-gradient(90deg,#ed3f22 0 10%,#ffc73f 10% 20%);
+  box-shadow: inset 0 -1cqw 1.4cqw #9029003b;
+}
+.set[data-project="mexican-choice"] .object::after {
+  content: ""; position: absolute; top: 0; left: 100%; height: 100%; width: 12%;
+  transform: skewY(-48deg); transform-origin: left top;
+  background: repeating-linear-gradient(0deg,#a62a16 0 17%,#b53018 17% 34%);
+}
+.set[data-project="mexican-choice"] .surface { transform-origin: bottom center; }
+@keyframes cartonOpen { from { transform: rotateX(-60deg); filter: brightness(.65); } }
+
+/* Three independently hinged cuts carry one continuous identity. */
+.set[data-project="the-ciso-factory"] {
+  background: radial-gradient(ellipse at 54% 76%,#7149b4,#251741 48%,#0e0b17 79%);
+}
+.lightPool {
+  position: absolute; left: 10%; right: 10%; bottom: 10%; height: 11%;
+  background: radial-gradient(ellipse,#c3a0ff 0%,#8e59fa80 27%,transparent 70%);
+  filter: blur(.7cqw);
+}
+.set[data-project="the-ciso-factory"] .object { inset: 18% 10% auto; transform: rotateX(-5deg) rotateY(-10deg); }
+.set[data-project="the-ciso-factory"] .surface { gap: 1.1%; }
+.set[data-project="the-ciso-factory"] .panel {
+  transform: translateY(var(--lift)) rotateY(var(--tilt));
+  box-shadow: inset -2px 0 #fff5, .6cqw .5cqw #8961c5, 1.5cqw 2.3cqw 2cqw #0a0313a3;
+}
+.set[data-project="the-ciso-factory"] .panel:nth-child(1) { --lift: 4%; --tilt: -8deg; }
+.set[data-project="the-ciso-factory"] .panel:nth-child(2) { --lift: -1%; --tilt: 4deg; }
+.set[data-project="the-ciso-factory"] .panel:nth-child(3) { --lift: 3%; --tilt: 10deg; }
+@keyframes lightPanels { from { rotate: y -76deg; filter: brightness(.35); } }
+
+/* Separated layers of green board expose the structure of the guidelines. */
+.set[data-project="container-kart"] {
+  background: radial-gradient(ellipse at 65% 15%,#e7fabf,transparent 63%),#a9c993;
+}
+.set[data-project="container-kart"]::before {
+  content: ""; position: absolute; inset: -35%;
+  transform: perspective(540px) rotateX(58deg) rotateZ(-26deg);
+  background: linear-gradient(90deg,#47674d3b 1px,transparent 1px),linear-gradient(#47674d3b 1px,transparent 1px);
+  background-size: 7cqw 7cqw;
+}
+.stock, .set[data-project="container-kart"] .object {
+  position: absolute; width: 67%; left: 16%; top: 13%;
+  transform: rotateX(32deg) rotateZ(-17deg);
+}
+.stock { aspect-ratio: 16/9; }
+.stock i { position: absolute; inset: 0; background: #34513d; box-shadow: 0 .8cqw #192e24, 0 2.6cqw 2cqw #14251536; }
+.stock i:first-child { translate: 0 12cqw; }
+.stock i:nth-child(2) { translate: 0 8cqw; background: #75ad60; }
+.stock i:last-child { translate: 0 4cqw; background: #d2e9ae; }
+.set[data-project="container-kart"] .surface { box-shadow: 0 .6cqw #2e4835,0 2.5cqw 2cqw #1d3c2645; }
+@keyframes liftSheet { from { translate: 0 5cqw; rotate: -4deg; opacity: .25; } }
+
+/* Satin ribbon crosses a parcel; the current artwork sits on a loose proof. */
+.set[data-project="mumzart"] {
+  background: linear-gradient(130deg,#f8ebe0,#e0d5e0 60%,#afaac9);
+}
+.parcel {
+  position: absolute; width: 42%; aspect-ratio: 4/5; left: -5%; top: -10%;
+  transform: rotate(-17deg); box-shadow: .8cqw .9cqw #55608b,2cqw 3cqw 3cqw #39354242;
+}
+.tape {
+  position: absolute; top: 72%; left: -22%; width: 150%; padding: .4em 0;
+  transform: rotate(-13deg);
+  white-space: nowrap; text-align: center;
+  color: #735365; background: linear-gradient(#f5cbbd,#ffe0ca 42%,#e7b7a6);
+  font: 500 3.4cqw/1.2 Georgia,serif;
+  box-shadow: 0 .8cqw 1cqw #705b7740;
+}
+.set[data-project="mumzart"] .object {
+  width: 67%; top: 24%; left: 26%; padding: 1.5%; background: #fffaf5;
+  transform: rotate(8deg);
+  box-shadow: -.6cqw .8cqw #e0d9d1,-1.1cqw 1.5cqw #fffaf7,-1.5cqw 2.8cqw 3.4cqw #4a40524d;
+}
+@keyframes slipProof { from { rotate: -12deg; translate: -13% 12%; opacity: 0; } }
+
+/* A wrist dial and a landscape credential share the dark MBNS surface. */
+.set[data-project="mbns"] {
+  background: radial-gradient(ellipse at 74% 17%,#531457,transparent 54%),linear-gradient(120deg,#181621,#080a13 68%);
+}
+.watch {
+  position: absolute; width: 20%; height: 145%; left: 14%; top: -20%; transform: rotate(-22deg);
+  background: repeating-linear-gradient(0deg,#582075 0 3%,#822d91 3.5% 5%,#50215e 5.3% 6%);
+  border-inline: .8cqw solid #4f1e57; box-shadow: 1.4cqw 1cqw 2cqw #0009;
+}
+.dial {
+  position: absolute; width: 170%; aspect-ratio: 1; left: -35%; top: 31%; border-radius: 50%;
+  background: url('/works/mbns/5.webp') center / auto 100%, #111;
+  border: 1.4cqw solid #4a454f; outline: .25cqw solid #bab0ba;
+  box-shadow: inset 0 0 0 .3cqw #0a080c, .7cqw .7cqw #18151e;
+}
+.dial i { position: absolute; inset: 4%; border-radius: 50%; background: repeating-conic-gradient(from 0deg,#e9c6ed 0deg 1deg,transparent 1deg 30deg); mask-image: radial-gradient(closest-side,transparent 91%,black 92%); }
+.set[data-project="mbns"] .object {
+  width: 58%; left: 39%; top: 36%; padding: 1.1% 1.1% 3%;
+  border-radius: 1.3cqw; background: linear-gradient(130deg,#d2aacb,#3b1948 25%,#bd5695 85%,#edadbf);
+  transform: rotate(7deg) rotateY(-10deg); box-shadow: 1cqw 2cqw 3cqw #0008;
+}
+.set[data-project="mbns"] .object::after {
+  content: ""; position: absolute; bottom: 3%; left: 44%; width: 12%; height: 3%; background: #18111c; border-radius: 2cqw;
+}
+@keyframes scanPass { from { clip-path: inset(0 0 98%); filter: brightness(1.8); } }
+
+/* A double-sided blade sign projects from a ribbed storefront. */
+.set[data-project="al-anees"] {
+  background: repeating-linear-gradient(92deg,#d2d8dc 0 1%,#e9edf0 1.1% 3.4%,#b0bbc5 3.6% 4%);
+}
+.set[data-project="al-anees"]::before {
+  content: ""; position: absolute; inset: 0; background: linear-gradient(25deg,#223e5f82,transparent 43%,#ffffff47 70%);
+}
+.bracket { position: absolute; inset: 22% 78% 25% -3%; }
+.bracket i { position: absolute; width: 100%; height: 9%; background: linear-gradient(#657582,#1c2834 60%); box-shadow: 1.5cqw 2cqw 1cqw #38485955; }
+.bracket i:last-child { bottom: 0; }
+.set[data-project="al-anees"] .object {
+  left: 20%; top: 18%; width: 73%; padding: 1.4%;
+  background: #f1f4fa; border-radius: .4cqw; transform: rotateY(19deg) rotateZ(-3deg);
+  box-shadow: -.5cqw .3cqw #9eacc0,-1.1cqw .6cqw #566678,-1.8cqw .85cqw #384c62,2cqw 4cqw 2.4cqw #38485970;
+}
+@keyframes signOn { from { filter: brightness(.25) saturate(.45); } 48% { filter: brightness(1.3); } }
+
+/* Two facing leaves share a gutter, page edges and a cloth bookmark. */
+.set[data-project="heilbronn"] {
+  background: linear-gradient(126deg,#b49b7f,#e6d6bd 55%,#bb9b79);
+}
+.bookmark {
+  position: absolute; left: 53%; top: 60%; width: 4%; height: 25%;
+  background: #775138; transform: rotate(4deg); clip-path: polygon(0 0,100% 0,100% 100%,50% 84%,0 100%);
+}
+.set[data-project="heilbronn"] .object {
+  width: 80%; left: 10%; top: 18%; padding: 1.3%;
+  background: #77614b; transform: rotateX(14deg) rotateZ(-7deg); box-shadow: 1cqw 3cqw 3cqw #4d372b59;
+}
+.set[data-project="heilbronn"] :is(.object,.surface) { transform-style: flat; }
+.set[data-project="heilbronn"] .panel {
+  background: #faf2e5; box-shadow: 0 .3cqw #b7a996,0 .65cqw #f9f1e5,0 1cqw #bcaf9c;
+  transform-origin: right center; transform: rotateY(-7deg);
+}
+.set[data-project="heilbronn"] .panel:last-child { transform-origin: left center; transform: rotateY(8deg); }
+.set[data-project="heilbronn"] .panel::after {
+  content: ""; position: absolute; inset: 0; background: linear-gradient(90deg,transparent 70%,#49332339 100%);
+}
+.set[data-project="heilbronn"] .panel:last-child::after { background: linear-gradient(90deg,#4933233d,transparent 21%); }
+@keyframes leafTurn { from { rotate: y -83deg; filter: brightness(.75); } }
+
+@keyframes lidTilt { to { transform: skewX(-28deg) scaleY(.75); } }
+@keyframes panelHover { to { translate: 0 -1.6cqw; } }
+@keyframes deckFloat { to { translate: 0 -2cqw; } }
+@keyframes ribbonDrift { to { translate: 2% -2%; rotate: 2deg; } }
+@keyframes dialTick { to { rotate: 360deg; } }
+@keyframes bladeSwing { to { transform: rotateY(9deg) rotateZ(-3deg); } }
+@keyframes paperLift { to { transform: rotateY(16deg); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .surface { animation-duration: .82s; animation-timing-function: cubic-bezier(.18,.75,.24,1); animation-fill-mode: both; }
+  .set[data-project="mexican-choice"] .surface { animation-name: cartonOpen; }
+  .set[data-project="container-kart"] .surface { animation-name: liftSheet; }
+  .set[data-project="mumzart"] .surface { animation-name: slipProof; }
+  .set[data-project="mbns"] .surface { animation-name: scanPass; }
+  .set[data-project="al-anees"] .surface { animation-name: signOn; }
+  .set[data-project="the-ciso-factory"] .panel {
+    animation: lightPanels .84s cubic-bezier(.2,.78,.3,1) calc(var(--panel) * 70ms) both;
+  }
+  .set[data-project="mexican-choice"] .object::before { animation: lidTilt 2.4s ease-in-out infinite alternate; }
+  .set[data-project="the-ciso-factory"] .object { animation: panelHover 3s ease-in-out infinite alternate; }
+  .set[data-project="container-kart"] .object { animation: deckFloat 3s ease-in-out infinite alternate; }
+  .tape { animation: ribbonDrift 3.5s ease-in-out infinite alternate; }
+  .dial i { animation: dialTick 60s steps(60) infinite; }
+  .set[data-project="al-anees"] .object { animation: bladeSwing 4s ease-in-out infinite alternate; }
+  .set[data-project="heilbronn"] .panel:last-child { animation: leafTurn .84s ease-out, paperLift 3s .84s ease-in-out infinite alternate; }
+  .set[data-running="false"] :is(.object,.tape,.dial i),
+  .set[data-running="false"] .object::before { animation-play-state: paused; }
+  .set[data-project="heilbronn"][data-running="false"] .panel:last-child { animation-play-state: running,paused; }
+}
+@media (min-width: 1000px) {
+  .set[data-project="container-kart"] .object,
+  .set[data-project="container-kart"] .stock { width: 48%; left: 26%; top: 6%; }
+  .set[data-project="container-kart"] .stock i:first-child { translate: 0 8cqw; }
+  .set[data-project="container-kart"] .stock i:nth-child(2) { translate: 0 5.5cqw; }
+  .set[data-project="container-kart"] .stock i:last-child { translate: 0 3cqw; }
+}

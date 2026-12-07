@@ -1,0 +1,11 @@
+.bh-flex {
+  display: flex
+}
+
+.bh-items-center {
+  align-items: center
+}
+
+.bh-gap-2 {
+  gap: 0.5rem
+}

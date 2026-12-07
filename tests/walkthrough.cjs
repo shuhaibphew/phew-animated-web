@@ -151,30 +151,22 @@ async function walkthrough(browser, mobile) {
     await film.waitFor({ state: "detached" });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     ok("Exterior film plays on request from the entrance with reduced motion enabled");
-    await page.getByRole("button", { name: "Preview Entrance hall" }).click();
-    for (let i = 0; i < 5; i++) {
-      await page.waitForFunction(() => {
-        const v = document.querySelector("video");
-        return v && v.readyState >= 2 && !v.paused && v.currentTime > 0.05;
-      });
-      await page.getByRole("button", { name: "Pause room preview" }).click();
-      assert(await page.locator("video").evaluate((v) => v.paused));
-      await page.getByRole("button", { name: "Play room preview" }).click();
-      await page.getByRole("button", { name: "Next room" }).click();
-    }
-    await page.getByRole("button", { name: "View room photo" }).click();
-    assert(
-      await page.getByRole("dialog", { name: "Studio photo tour" }).isVisible(),
-    );
-    await page.keyboard.press("Escape");
+    assert.equal(await page.getByRole("heading", { name: "Studio spaces" }).count(), 0);
+    await page.getByRole("link", { name: "Selected work" }).click();
+    const campaign = page.getByRole("region", { name: "MEXICAN CHOICE", exact: true });
+    await campaign.getByRole("button", { name: "Pause story" }).click();
+    await campaign.getByRole("button", { name: "Next artwork" }).click();
+    await campaign.getByRole("img", { name: "MEXICAN CHOICE — The tomato wordmark" }).waitFor();
+    await campaign.getByRole("button", { name: "Previous artwork" }).click();
+    await campaign.getByRole("img", { name: "MEXICAN CHOICE — The sauce pack" }).waitFor();
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.getByRole("button", { name: "Preview Lounge" }).click();
-    assert(await page.locator("video").evaluate((v) => v.paused));
-    await page.keyboard.press("Escape");
+    await campaign.getByRole("link", { name: /Next brand/ }).click();
+    const second = page.getByRole("region", { name: "THE CISO FACTORY", exact: true });
+    await second.getByRole("button", { name: "Next artwork" }).click();
+    await second.getByRole("img", { name: "THE CISO FACTORY — The colour system" }).waitFor();
+    assert.equal(await second.getByRole("button", { name: "Pause story" }).count(), 0);
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    ok(
-      "Five on-demand room films, pause/play, photo handoff and reduced-motion preference",
-    );
+    ok("Brand banners support manual artwork navigation, chapter links and reduced motion");
     await page
       .getByRole("button", { name: "Discuss your project", exact: true })
       .click();

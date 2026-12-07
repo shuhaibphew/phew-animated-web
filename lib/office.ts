@@ -6,6 +6,7 @@ import { courtyardWindow, locationAt, meetingDoor, plan as p, type Obstacle } fr
 import type { Seat } from "./visitorActions";
 import { addWorkspaceFixtures } from "./sharedWorkspace";
 import { createCurtains } from "./curtains";
+import { workstationBuilder } from "./workstation";
 
 export function buildOffice(finishes: Finishes) {
   const seats: Seat[] = [];
@@ -409,7 +410,7 @@ export function buildOffice(finishes: Finishes) {
   const paneWidth = windowWidth / win.panes;
   for (let i = 0; i < 7; i++) {
     const x = p.left + (i + 0.5) * paneWidth, z = win.z;
-    if (x < win.left || x > win.right) {
+    if (x > win.right) {
       box(x, 1.85, z, paneWidth, 2.06, 0.05, m.blue);
       for (let k = 0; k < 20; k++)
         box(x, 0.89 + k * 0.1, z + 0.034, paneWidth - 0.035,
@@ -562,6 +563,9 @@ export function buildOffice(finishes: Finishes) {
     for (let i = 0; i < uv.count; i++) uv.setY(i, 0.5 + (uv.getY(i) - 0.5) * verticalScale);
     piece(pane, m.screen, x, y, z, yaw, tilt);
   }
+  const workstation = workstationBuilder(piece, m, finishes.courtyard.image);
+  const deskRoles = ["developer", "editor", "designer"] as const;
+  let monitorCount = 0;
   function bench(
     x: number,
     z: number,
@@ -612,6 +616,7 @@ export function buildOffice(finishes: Finishes) {
       for (let i = 0; i < places; i++) {
         const zz = z + ((i + 0.5) / places - 0.5) * length;
         const xx = x + side * width * 0.25;
+        let placePaper = true;
         if ((i + (side + 1) / 2) % 3 === 1) {
           box(xx, 0.797, zz, 0.24, 0.022, 0.36, m.metal);
           const lidX = xx - side * 0.125;
@@ -629,13 +634,11 @@ export function buildOffice(finishes: Finishes) {
           display(lidX + side * 0.01 * Math.cos(tilt), 0.918 + 0.01 * Math.sin(tilt), zz,
             0.34, 0.222, side * Math.PI / 2, -tilt);
         } else if (!front || i % 2 === 0) {
-          box(xx, 1.05, zz, 0.035, 0.33, 0.56, m.dark);
-          display(xx + side * 0.019, 1.05, zz, 0.52, 0.29, side * Math.PI / 2);
-          box(xx, 0.837, zz, 0.035, 0.13, 0.06, m.metal);
-          box(xx, 0.784, zz, 0.16, 0.016, 0.21, m.metal);
-          box(xx + side * 0.195, 0.791, zz, 0.13, 0.018, 0.35, m.dark);
+          const role = deskRoles[monitorCount++ % deskRoles.length];
+          workstation(xx, zz, side, role, length / places);
+          placePaper = role !== "developer";
         }
-        box(
+        if (placePaper) box(
           xx + side * 0.06,
           0.786,
           zz + 0.34,
@@ -663,8 +666,9 @@ export function buildOffice(finishes: Finishes) {
   for (const x of rear.xs) bench(x, rear.z, rear.width, rear.length, 3);
   rod(fb.x + 0.46, 0.895, -1.51, 0.041, 0.236, m.teal);
   rod(fb.x + 0.46, 1.031, -1.51, 0.025, 0.04, m.teal);
-  box(fb.x - 0.18, 0.91, fb.z + 0.11, 0.41, 0.27, 0.49, m.dark);
-  box(fb.x - 0.18, 1.05, fb.z + 0.11, 0.39, 0.019, 0.47, m.seat);
+  const printerZ = fb.z + fb.length / 5;
+  box(fb.x - 0.28, 0.91, printerZ, 0.41, 0.27, 0.49, m.dark);
+  box(fb.x - 0.28, 1.05, printerZ, 0.39, 0.019, 0.47, m.seat);
   const cabinetX = p.left + 0.31,
     cabinetZ = split + 0.72;
   box(cabinetX, 0.89, cabinetZ, 0.52, 1.78, 0.96, m.desk, true);

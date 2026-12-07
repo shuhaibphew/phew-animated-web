@@ -2,11 +2,10 @@
 import { Component, useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Input, SceneProps, SceneStatus } from "../lib/types";
-import { photos, rooms } from "../lib/photos";
+import { photos } from "../lib/photos";
 import Contact, { Dialog } from "./Contact";
 import Icon from "./Icon";
-import RoomPreview from "./RoomPreview";
-import WorkShowcase from "./WorkShowcase";
+import BrandingHero from "./BrandingHero";
 import CourtyardFilm from "./CourtyardFilm";
 const Scene = dynamic(() => import("./StudioScene"), { ssr: false });
 const initial: SceneStatus = {
@@ -66,12 +65,11 @@ function KeyHints() {
 }
 export default function Visit() {
   const [mode, setMode] = useState<"poster" | "walk" | "guide">("poster"),
-    [modal, setModal] = useState<"" | "contact" | "photos" | "preview" | "courtyard" | "flight">(""),
+    [modal, setModal] = useState<"" | "contact" | "photos" | "courtyard" | "flight">(""),
     [startLocation, setStartLocation] = useState<SceneProps["startLocation"]>("entrance"),
     [fromWindow, setFromWindow] = useState(false),
     [shotPaused, setShotPaused] = useState(false),
     [photo, setPhoto] = useState(1),
-    [room, setRoom] = useState(0),
     [setupShown, setSetupShown] = useState(false),
     [notice, setNotice] = useState(""),
     [status, setStatus] = useState(initial),
@@ -345,7 +343,7 @@ export default function Visit() {
                 </button>
               </div>
             </div>
-            <a className="work-link" href="#work">Selected work</a>
+            <a className="work-link" href="#branding">Selected work</a>
             <button className="courtyard-link" onClick={() => startCourtyard()}>
               <Icon name="film" size={20} /> Courtyard cinematic
             </button>
@@ -536,31 +534,7 @@ export default function Visit() {
           </>
         )}
       </section>
-      {!active && <WorkShowcase />}
-      {!active && (
-        <section className="directory" aria-label="Studio room previews">
-          <div className="dir-title">
-            <span className="mono">ROOM PREVIEWS</span>
-            <h2>Studio spaces</h2>
-          </div>
-          <div className="stops">
-            {rooms.map(({ photo: n }, i) => (
-              <button
-                key={n}
-                className={"stop " + (i === 0 ? "first" : "")}
-                aria-label={"Preview " + photos[n].name}
-                onClick={() => {
-                  setRoom(i);
-                  setModal("preview");
-                }}
-              >
-                <img src={"/media/thumb-" + photos[n].id + ".webp"} alt="" />
-                <span>{photos[n].name}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      {!active && <BrandingHero onContact={openContact} />}
       <footer>
         <div className="foot-label">
           <span className="orange-dot" />{" "}
@@ -597,14 +571,6 @@ export default function Visit() {
         <p className="toast" role="status" onClick={() => setNotice("")}>
           {notice}
         </p>
-      )}
-      {modal === "preview" && (
-        <RoomPreview
-          room={room}
-          select={setRoom}
-          close={close}
-          photoTour={openPhotos}
-        />
       )}
       {modal === "contact" && <Contact close={close} />}
       {modal === "courtyard" && <CourtyardFilm close={close} fromWalkthrough={active} />}

@@ -1,12 +1,11 @@
 import * as T from "three";
 import { createCourtyardExterior } from "./courtyardExterior";
-import { courtyardWindow as win } from "./plan";
+import { courtyardWindow as win, plan } from "./plan";
 
 export function createCurtains(courtyard: T.Texture<HTMLImageElement>) {
   const group = new T.Group();
   const width = win.right - win.left, height = win.head - win.sill;
   const pane = width / win.panes;
-  const centre = (win.right + win.left) / 2;
   const exterior = createCourtyardExterior(courtyard);
   group.add(exterior.group);
 
@@ -29,18 +28,27 @@ export function createCurtains(courtyard: T.Texture<HTMLImageElement>) {
   const metal = new T.MeshStandardMaterial({ color: "#77635d", roughness: 0.4, metalness: 0.45 });
   const clothGeometry = new T.PlaneGeometry(pane - 0.012, 1).translate(0, -0.5, 0);
   const barGeometry = new T.CylinderGeometry(0.018, 0.018, pane - 0.012, 12).rotateZ(Math.PI / 2);
-  const panels = Array.from({ length: win.panes }, (_, i) => {
-    const x = win.left + (i + 0.5) * pane;
-    const cloth = new T.Mesh(clothGeometry, fabric);
-    cloth.position.set(x, win.head, win.z + 0.122);
-    const hem = new T.Mesh(barGeometry, metal);
-    hem.position.set(x, win.sill, cloth.position.z);
-    group.add(cloth, hem);
-    return { cloth, hem };
-  });
-  const cassette = new T.Mesh(new T.BoxGeometry(width + 0.04, 0.105, 0.14), metal);
-  cassette.position.set(centre, win.head + 0.014, win.z + 0.12);
-  group.add(cassette);
+  const cassetteGeometry = new T.BoxGeometry(width + 0.04, 0.105, 0.14);
+  function addBank(left: number, fabric: T.MeshStandardMaterial) {
+    const cassette = new T.Mesh(cassetteGeometry, metal);
+    cassette.position.set(left + width / 2, win.head + 0.014, win.z + 0.12);
+    group.add(cassette);
+    return Array.from({ length: win.panes }, (_, i) => {
+      const x = left + (i + 0.5) * pane;
+      const cloth = new T.Mesh(clothGeometry, fabric);
+      cloth.position.set(x, win.head, win.z + 0.122);
+      cloth.scale.y = height;
+      const hem = new T.Mesh(barGeometry, metal);
+      hem.position.set(x, win.sill, cloth.position.z);
+      group.add(cloth, hem);
+      return { cloth, hem };
+    });
+  }
+  const fixedFabric = fabric.clone();
+  fixedFabric.map = textile.clone();
+  fixedFabric.map.repeat.set(7, height / 0.18);
+  addBank(plan.left, fixedFabric);
+  const panels = addBank(win.left, fabric);
   // A looped pull at the aisle end makes the control visible from the desks.
   const cord = new T.CurvePath<T.Vector3>();
   const cordX = win.right - 0.068, cordZ = win.z + 0.16;

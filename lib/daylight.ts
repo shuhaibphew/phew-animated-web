@@ -52,15 +52,12 @@ export function applyDaylight(root: T.Object3D, windowMask: T.Texture, curtainOp
                  * smoothstep(0.,.08,depth) * smoothstep(0.,.05,curtainOpening);
         }
         vec3 studioDaylight(vec3 p) {
-          // Parallel rays meet the stone and the plaster at the same mullion.
-          vec2 at = vec2((p.x + .76 * p.z + 1.03) / 4.6, (p.y - .59 * p.z + 1.38) / 4.5);
-          float sun = texture2D(studioWindow, vec2(at.x, clamp(at.y, .002, .998))).r;
           float entrance = smoothstep(-2.5, .12, p.z);
           float studio = .11 + .54 * exp(-.075 * abs(p.z - ${plan.studioBack + 0.12}));
           float blinds = smoothstep(.08,.33, abs(fract((p.x + .76*p.z + p.y*.31)*.86)-.5));
           float sideWindow = texture2D(studioWindow,vec2((p.z-.48*p.x)/4.2,clamp((p.y+.38*(p.x - ${plan.left}))*.24+.1,0.,1.))).r;
           vec3 indoor = mix(vec3(1.0,.79,.69),vec3(.76,.85,1.),smoothstep(1.,7.,-p.z));
-          return mix(indoor * studio * mix(.21,.65,blinds) + vec3(.85,.49,.28)*sideWindow * exp(-.48 * abs(p.z - ${plan.studioBack.toFixed(3)})), vec3(1.,.52,.27) * sun * (.36 + .74 * exp(-.048*(p.x-1.2)*(p.x-1.2))), entrance);
+          return mix(indoor * studio * mix(.21,.65,blinds) + vec3(.85,.49,.28)*sideWindow * exp(-.48 * abs(p.z - ${plan.studioBack.toFixed(3)})), vec3(.22), entrance);
         }`,
         )
         .replace("#include <lights_fragment_begin>", lighting)
@@ -71,9 +68,6 @@ export function applyDaylight(root: T.Object3D, windowMask: T.Texture, curtainOp
           float perimeter = min(abs(abs(studioPosition.x)-${plan.right - 0.075}),min(abs(studioPosition.z - ${plan.studioBack + 0.075}), abs(studioPosition.z)));
           float joint = 1. - .36 * exp(-4.*(sill + perimeter));
           reflectedLight.indirectDiffuse *= joint;
-          float ceiling = smoothstep(2.91,3.045,studioPosition.y) * smoothstep(-2.,.4,studioPosition.z);
-          float bounce = exp(-.042*pow(abs(studioPosition.x-.8),2.)-.20*pow(abs(studioPosition.z-.45),2.));
-          reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.29,.135,.057) * ceiling * bounce;
           float officeCeiling = smoothstep(2.87,3.045,studioPosition.y)*(1.-smoothstep(-1.4,0.,studioPosition.z));
           float skyBounce = .18+.30*exp(-.38*abs(studioPosition.x+5.7))+.32*exp(-.29*abs(studioPosition.z - ${plan.studioBack + 0.12}));
           reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.86,.80,.72)*officeCeiling*skyBounce;
@@ -86,7 +80,7 @@ export function applyDaylight(root: T.Object3D, windowMask: T.Texture, curtainOp
         `,
         );
     };
-    mat.customProgramCacheKey = () => "studio-window-daylight-v2";
+    mat.customProgramCacheKey = () => "studio-window-daylight-v3";
   }
 }
 
